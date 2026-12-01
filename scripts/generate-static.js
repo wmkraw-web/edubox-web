@@ -61,7 +61,7 @@ const WZORY_FOR = {
   'eduwpisy.html': ['wpisy-do-dziennika-przyklady.html', 'wpisy-do-dziennika-przedszkole-przyklady.html'],
   'edudialog.html': ['wiadomosc-do-rodzica-przyklady.html', 'opinia-o-uczniu-do-poradni-przyklady.html',
     'opinia-wychowawcy-o-uczniu-przyklady.html', 'opinia-nauczyciela-przedmiotu-o-uczniu-przyklady.html',
-    'opinia-o-uczniu-zdolnym-przyklady.html'],
+    'opinia-o-uczniu-zdolnym-przyklady.html', 'opinia-o-uczniu-do-sadu-przyklady.html'],
   'asystent-pedagoga.html': ['opinia-o-dziecku-przedszkolnym-do-poradni-przyklady.html',
     'opinia-o-uczniu-do-poradni-przyklady.html'],
   'edubiurokrata.html': ['opinia-o-uczniu-do-poradni-przyklady.html'],
