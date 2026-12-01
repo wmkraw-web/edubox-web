@@ -470,10 +470,12 @@ Odbyły się [2] zebrania z rodzicami oraz konsultacje indywidualne. Rodzice wsp
   },
   {
     slug: 'wiadomosc-do-rodzica-przyklady.html',
-    title: 'Wiadomość do rodziców – 6 gotowych przykładów do skopiowania',
-    description: 'Gotowe wiadomości do rodziców ucznia: zachowanie, słabsze oceny, konflikt, nieobecności, pochwała i zaproszenie na rozmowę. Skopiuj, uzupełnij i wyślij przez e-dziennik.',
+    updated: '1 grudnia 2026',
+    updatedIso: '2026-12-01',
+    title: 'Wiadomość do rodziców – 8 przykładów: szkoła i przedszkole',
+    description: 'Gotowe wiadomości do rodziców do skopiowania: szkoła i przedszkole. Zachowanie, słabsze oceny, konflikt, nieobecności, pochwała, zaproszenie na rozmowę, adaptacja i gryzienie.',
     kicker: 'Wzory i przykłady · Kontakt z rodzicami',
-    h1: 'Wiadomość do rodziców przez e-dziennik – gotowe przykłady na trudne sytuacje',
+    h1: 'Wiadomość do rodziców – gotowe przykłady dla szkoły i przedszkola',
     short: 'Trudną wiadomość do rodzica najłatwiej napisać według prostego schematu: zacznij od czegoś dobrego o dziecku, opisz konkretną sytuację (fakty, bez ocen), pokaż troskę i zaproponuj wspólny krok – rozmowę, spotkanie albo prostą umowę. Krótko i spokojnie. Poniżej znajdziesz przykłady na najczęstsze sytuacje oraz zwroty do skopiowania.',
     rulesTitle: 'Jak napisać trudną wiadomość do rodzica',
     rules: [
@@ -538,6 +540,24 @@ chciałabym porozmawiać z Państwem o tym, jak [imię] odnajduje się w klasie.
 Czy pasowałoby Państwu spotkanie w [dzień] o [godzina] albo krótka rozmowa telefoniczna? Jeśli ten termin nie odpowiada, proszę zaproponować inny.
 Z pozdrowieniami
 [podpis]`
+      },
+      {
+        label: 'Przykład 7: przedszkole – trudna adaptacja',
+        meta: 'Przedszkole',
+        text: `Dzień dobry,
+chcę opowiedzieć, jak mija [imię] czas w przedszkolu. Poranne rozstania są wciąż trudne – [imię] płacze przez kilka minut po wyjściu rodzica, ale potem daje się zaprosić do zabawy klockami i chętnie siada przy stole do śniadania. Najlepiej czuje się przy spokojnych zabawach w małej grupie.
+Z doświadczenia wiem, że pomaga krótkie, spokojne pożegnanie i ten sam rytuał każdego dnia (np. przytulenie i „widzimy się po obiedzie”). Jeśli chcą Państwo, możemy porozmawiać przy odbiorze dziecka, jak wygląda to w domu.
+Pozdrawiam serdecznie
+[podpis]`
+      },
+      {
+        label: 'Przykład 8: przedszkole – gryzienie i popychanie w zabawie',
+        meta: 'Przedszkole · Bezpieczeństwo',
+        text: `Dzień dobry,
+chcę poinformować Państwa o dzisiejszej sytuacji. Podczas zabawy w kąciku [imię] dwukrotnie ugryzł kolegę, gdy ten zabrał mu zabawkę. Dzieciom nic poważnego się nie stało. Zatrzymałam zabawę, nazwaliśmy razem emocje i ćwiczyliśmy, jak powiedzieć „to moje, oddaj”.
+W tym wieku dzieci często reagują tak, gdy brakuje im słów. Zależy mi, żebyśmy uczyli [imię] tego samego w przedszkolu i w domu. Czy możemy krótko porozmawiać przy odbiorze?
+Pozdrawiam
+[podpis]`
       }
     ],
     phrases: [
@@ -579,6 +599,7 @@ Z pozdrowieniami
       ['Czy trudne sprawy omawiać przez e-dziennik?', 'Wiadomość dobrze sprawdza się do krótkiej informacji i umówienia rozmowy. Poważne sprawy – np. przemoc, zdrowie czy powtarzające się problemy – lepiej omówić osobiście lub telefonicznie, zgodnie z procedurami szkoły.'],
       ['Jak pisać, żeby rodzic nie poczuł się atakowany?', 'Zacznij od mocnej strony dziecka, opisz fakty bez ocen, pokaż troskę i zaproponuj konkretny wspólny krok. Krótka, spokojna wiadomość działa lepiej niż długa lista zarzutów.'],
       ['Co zrobić, gdy rodzic odpowiada nerwowo?', 'Odpowiedz krótko i spokojnie, podziękuj za odpowiedź i zaproponuj rozmowę – w razie potrzeby z udziałem pedagoga lub dyrekcji. Nie prowadź sporu w wiadomościach.'],
+      ['Czym różni się wiadomość do rodziców w przedszkolu?', 'W przedszkolu częściej rozmawia się przy odbiorze dziecka, więc wiadomość bywa krótsza i zaprasza do rozmowy. Opisuj prosto, co się wydarzyło i co zrobiłaś, i pokaż, że to typowe dla wieku zachowanie, nad którym pracujecie razem.'],
       ['Czy mogę użyć AI do napisania wiadomości?', 'Tak – opisz sytuację bez imienia i nazwiska dziecka, a AI pomoże nadać jej spokojny ton. Gotowy tekst przeczytaj, uzupełnij i dopiero wtedy wyślij.']
     ],
     tool: {
@@ -590,8 +611,10 @@ Z pozdrowieniami
   },
   {
     slug: 'opinia-o-uczniu-do-poradni-przyklady.html',
-    title: 'Opinia o uczniu do poradni – wzór i przykłady | EduBox AI',
-    description: 'Opinia szkoły o funkcjonowaniu ucznia do poradni: wymagana treść od 1 września 2026 r. (§ 7, obszary ICF), dwa przykłady, zwroty do skopiowania i najczęstsze błędy.',
+    updated: '1 grudnia 2026',
+    updatedIso: '2026-12-01',
+    title: 'Opinia o uczniu do poradni – wypełniony przykład i wzór 2026',
+    description: 'Przykład wypełnionej opinii o uczniu dla poradni i zespołu orzekającego (od 1.09.2026, obszary ICF), druga opinia przy diagnozie, zwroty do skopiowania i wzór Word.',
     kicker: 'Wzory i przykłady · Pomoc psychologiczno-pedagogiczna',
     h1: 'Opinia o uczniu do poradni psychologiczno-pedagogicznej – wzór i przykłady',
     short: 'Opinia przedszkola lub szkoły o funkcjonowaniu dziecka pomaga poradni zrozumieć, jak radzi sobie ono na co dzień. Gdy sprawa trafia do zespołu orzekającego (np. orzeczenie o potrzebie kształcenia specjalnego), dyrektor przekazuje opinię w ciągu 10 dni, a od 1 września 2026 r. jej treść określa § 7 ust. 6–7 rozporządzenia z 2 marca 2026 r. W innych sprawach, np. przy diagnozie trudności w nauce, przepisy nie narzucają treści – poradnie często mają własne formularze. W obu przypadkach liczą się konkretne obserwacje, mocne strony i efekty dotychczasowej pomocy, a nie stawianie diagnoz.',
@@ -2017,6 +2040,144 @@ dziękuję wszystkim, którzy pomogli przy [nazwa uroczystości] – za poczęst
     }
   }
 );
+
+// ---------------------------------------------------------------------------------------------
+// Partia z 1.12.2026 (dane z Search Console: zapytania „opinia o uczniu do sądu przykład”).
+// Bez numerów przepisów – nie sprawdzaliśmy ich w ISAP. Zasady: fakty z obserwacji szkoły,
+// neutralność wobec rodziców w sporze, dane z pisma sądu tylko do sporządzenia opinii.
+// ---------------------------------------------------------------------------------------------
+PAGES.push({
+  slug: 'opinia-o-uczniu-do-sadu-przyklady.html',
+  updated: '1 grudnia 2026',
+  updatedIso: '2026-12-01',
+  title: 'Opinia o uczniu do sądu – przykład i wzór dla szkoły | EduBox AI',
+  description: 'Jak napisać opinię o uczniu na prośbę sądu rodzinnego: układ, dwa przykłady (sprawa rodzinna i zachowanie ucznia), zwroty, błędy oraz zasady neutralności i RODO.',
+  kicker: 'Wzory i przykłady · Opinie o uczniu',
+  h1: 'Opinia o uczniu do sądu – przykład i wzór dla wychowawcy',
+  short: 'Sąd rodzinny albo kurator może poprosić szkołę o informację o uczniu – np. w sprawie o kontakty z dzieckiem, o władzę rodzicielską albo w sprawie dotyczącej zachowania ucznia. Taka opinia opisuje to, co szkoła rzeczywiście widzi: frekwencję, naukę, zachowanie, relacje i kontakt z rodzicami. Nie ocenia, który rodzic jest lepszy, i nie powtarza zasłyszanych informacji. Odpowiada szkoła, zwykle pismem podpisanym przez dyrektora – sprawdź procedurę swojej placówki.',
+  rulesTitle: 'Jak ułożyć opinię dla sądu',
+  rules: [
+    'Nagłówek: znak sprawy i data pisma sądu, imię i nazwisko ucznia, klasa, od kiedy uczy się w szkole i od kiedy znasz ucznia.',
+    'Odpowiedz na pytania z pisma sądu – po kolei i tylko na nie. Jeśli sąd pyta o konkretny okres, trzymaj się go.',
+    'Frekwencja i nauka: liczby z dziennika (nieobecności, spóźnienia, oceny lub poziom osiągnięć), bez ocen moralnych.',
+    'Zachowanie i relacje: konkretne sytuacje z datami lub okresem, w tym mocne strony ucznia.',
+    'Kontakt z rodzicami: kto przychodzi na zebrania, kto odbiera dziecko, kto kontaktuje się ze szkołą – opis faktów, bez ocen rodziców.',
+    'Dotychczasowa pomoc szkoły: rozmowy, zajęcia, pomoc psychologiczno-pedagogiczna i jej efekty.',
+    'Rozróżnij własną obserwację od informacji przekazanej przez kogoś innego („według relacji ucznia…”).',
+    'Data, podpis wychowawcy i dyrektora zgodnie z procedurą szkoły; wysyłka oficjalną drogą, nie telefonicznie.'
+  ],
+  examplesNote: 'Dane w nawiasach kwadratowych uzupełnij dopiero w dokumencie szkoły. Do narzędzi AI wpisuj wyłącznie anonimowe obserwacje – bez imienia, nazwiska, sygnatury sprawy i danych rodziców.',
+  examples: [
+    {
+      label: 'Przykład 1: sprawa rodzinna (kontakty z dzieckiem) – uczeń klasy 3',
+      meta: 'Na prośbę sądu rodzinnego · neutralnie wobec obojga rodziców',
+      text: `[nazwa szkoły], [miejscowość], [data]
+[Sąd Rejonowy w …, Wydział Rodzinny i Nieletnich]
+Sygn. akt [sygnatura]
+
+Opinia o uczniu [imię i nazwisko], klasa [3b]
+W odpowiedzi na pismo z dnia [data] przekazujemy informację o funkcjonowaniu ucznia w szkole. Uczeń uczęszcza do naszej szkoły od [września 2024 r.]; wychowawczynią klasy jestem od początku jego nauki.
+
+Frekwencja
+W bieżącym roku szkolnym (do [data]) uczeń ma [12] godzin nieobecności, wszystkie usprawiedliwione, i [2] spóźnienia.
+
+Nauka
+Osiąga wyniki dobre i bardzo dobre. Bardzo dobrze czyta i chętnie wypowiada się na lekcjach. Prace domowe są zwykle odrobione; w [październiku] kilkakrotnie nie miał przyborów i zeszytów.
+
+Zachowanie i relacje
+Jest koleżeński, ma w klasie stałą grupę kolegów, przestrzega zasad. W ostatnich tygodniach kilka razy był wyraźnie zmęczony i płaczliwy na pierwszych lekcjach; zapytany, mówił, że „źle spał”.
+
+Kontakt z rodzicami
+Na zebrania przychodzi zazwyczaj matka, ojciec był na [2] z [5] zebrań. Oboje rodzice kontaktują się z wychowawczynią przez dziennik elektroniczny i odpowiadają na wiadomości. Ucznia odbierają ze szkoły oboje rodzice, zgodnie z ustaleniami przekazanymi szkole na piśmie.
+
+Pomoc szkoły
+Uczeń nie korzysta z pomocy psychologiczno-pedagogicznej. Pedagog szkolny przeprowadził z nim [1] rozmowę wspierającą w [listopadzie].
+
+Opinia dotyczy wyłącznie funkcjonowania ucznia w szkole i obejmuje okres od [września 2024 r.] do dnia jej sporządzenia.
+
+[podpis wychowawcy]        [podpis i pieczęć dyrektora]`
+    },
+    {
+      label: 'Przykład 2: sprawa dotycząca zachowania ucznia – klasa 7',
+      meta: 'Na prośbę sądu rodzinnego lub kuratora',
+      text: `[nazwa szkoły], [miejscowość], [data]
+[Sąd Rejonowy w …, Wydział Rodzinny i Nieletnich]
+Sygn. akt [sygnatura]
+
+Opinia o uczniu [imię i nazwisko], klasa [7a]
+W odpowiedzi na pismo z dnia [data]. Uczeń uczy się w naszej szkole od klasy 4; wychowawcą klasy jestem od [września 2025 r.].
+
+Frekwencja
+Od początku roku szkolnego uczeń ma [64] godziny nieobecności, w tym [41] nieusprawiedliwionych, głównie na pierwszych i ostatnich lekcjach. Rodzice są informowani o nieobecnościach przez dziennik elektroniczny raz w tygodniu.
+
+Nauka
+W poprzednim roku szkolnym uzyskał promocję z ocenami dostatecznymi i dobrymi. Obecnie jest zagrożony oceną niedostateczną z [matematyki i języka angielskiego]. Na lekcjach rzadko pracuje samodzielnie; dobrze radzi sobie w zadaniach praktycznych i na zajęciach technicznych.
+
+Zachowanie
+W tym semestrze odnotowano [5] uwag: wychodzenie z lekcji bez pozwolenia, wulgarne słownictwo wobec kolegów, [1] udział w bójce na przerwie dnia [data] (sporządzono notatkę służbową). Wobec dorosłych w rozmowie indywidualnej jest spokojny i przyznaje się do swoich zachowań.
+
+Mocne strony
+Ma zdolności manualne, pomaga przy przygotowaniu dekoracji i sprzętu na uroczystości szkolne. Chętnie podejmuje się zadań, w których może coś zrobić własnymi rękami.
+
+Działania szkoły
+Rozmowy z wychowawcą i pedagogiem ([data, data]), kontrakt dotyczący frekwencji (od [data]) – przez pierwsze dwa tygodnie przestrzegany, potem nie. Zajęcia wyrównawcze z matematyki – uczeń był na [2] z [8] spotkań. Rodzice zostali zaproszeni na rozmowę dwukrotnie; przyszła matka ([data]).
+
+Opinia opisuje funkcjonowanie ucznia w szkole od [września 2025 r.] do dnia jej sporządzenia.
+
+[podpis wychowawcy]        [podpis pedagoga]        [podpis i pieczęć dyrektora]`
+    }
+  ],
+  phrases: [
+    ['Wstęp', [
+      'W odpowiedzi na pismo z dnia [data] przekazujemy informację o funkcjonowaniu ucznia w szkole.',
+      'Uczeń uczęszcza do naszej szkoły od [data]; wychowawcą klasy jestem od [data].',
+      'Opinia obejmuje okres od [data] do dnia jej sporządzenia.'
+    ]],
+    ['Frekwencja i nauka', [
+      'W bieżącym roku szkolnym uczeń ma [liczba] godzin nieobecności, w tym [liczba] nieusprawiedliwionych.',
+      'Osiąga wyniki [dobre / dostateczne]; najlepiej radzi sobie z [przedmiot].',
+      'Od [miesiąca] wyniki z [przedmiotu] wyraźnie się obniżyły.'
+    ]],
+    ['Zachowanie i relacje', [
+      'Jest koleżeński i ma w klasie stałą grupę kolegów.',
+      'W tym semestrze odnotowano [liczba] uwag dotyczących [opis].',
+      'W rozmowie indywidualnej jest spokojny i przyznaje się do swoich zachowań.',
+      'Według relacji ucznia [opis] – szkoła nie ma informacji, które by to potwierdzały.'
+    ]],
+    ['Kontakt z rodzicami', [
+      'Na zebrania przychodzi zazwyczaj [matka / ojciec / oboje rodzice].',
+      'Oboje rodzice kontaktują się z wychowawcą przez dziennik elektroniczny.',
+      'Ucznia odbierają ze szkoły [osoby upoważnione na piśmie].'
+    ]],
+    ['Działania szkoły', [
+      'Pedagog szkolny przeprowadził z uczniem [liczba] rozmów wspierających.',
+      'Uczeń uczestniczy w zajęciach [nazwa] w wymiarze [liczba] godz. tygodniowo.',
+      'Rodzice zostali zaproszeni na rozmowę w dniach [daty].'
+    ]]
+  ],
+  mistakes: [
+    'Ocenianie rodziców („matka bardziej dba o dziecko”) zamiast opisu faktów – sąd sam ocenia, szkoła opisuje to, co widzi.',
+    'Powtarzanie informacji od innych osób jak własnych obserwacji – zawsze zaznacz źródło.',
+    'Stawianie diagnoz i domysłów („prawdopodobnie przeżywa rozwód”) zamiast opisu zachowań.',
+    'Pisanie o innych uczniach z imienia i nazwiska.',
+    'Przekazywanie opinii jednemu z rodziców „na sprawę” bez wiedzy dyrektora i bez zachowania tej samej treści, jaką dostałby sąd.',
+    'Rozpowiadanie, o co pyta sąd – treść pisma służy wyłącznie do przygotowania opinii.'
+  ],
+  faq: [
+    ['Kto podpisuje opinię o uczniu dla sądu?', 'Opinię przygotowuje zwykle wychowawca, czasem z pedagogiem i nauczycielami, a szkoła przekazuje ją pismem podpisanym przez dyrektora. Szczegóły określa procedura Twojej placówki – sprawdź ją przed wysłaniem.'],
+    ['Czy w opinii mogę napisać, z którym rodzicem dziecku jest lepiej?', 'Nie. Szkoła opisuje funkcjonowanie ucznia i fakty, które sama obserwuje: frekwencję, naukę, zachowanie, kontakt rodziców ze szkołą. Ocena sytuacji rodzinnej należy do sądu.'],
+    ['Co zrobić, gdy o opinię prosi jeden z rodziców, a nie sąd?', 'Zgłoś to dyrektorowi i postępuj według procedury szkoły. Jeśli szkoła wydaje informację, powinna mieć tę samą, neutralną treść, jaką otrzymałby sąd – bez stawania po stronie żadnego z rodziców.'],
+    ['Czy mogę powiedzieć rodzicom, o co pytał sąd?', 'Ostrożnie. Prezes UODO upomniał szkołę, która ujawniła treść pisma z sądu rodzinnego (biuletyn UODO, 30.09.2024): dane z takiego pisma szkoła może wykorzystać tylko do przygotowania opinii. W razie wątpliwości zapytaj inspektora ochrony danych.'],
+    ['Czy mogę użyć AI do napisania opinii dla sądu?', 'Tylko do uporządkowania anonimowych notatek – bez imienia, nazwiska, sygnatury i danych rodziców. Dane uzupełnij w dokumencie szkoły, a całość dokładnie sprawdź: za każde zdanie odpowiada szkoła.']
+  ],
+  extraLink: { url: 'opinia-wychowawcy-o-uczniu-przyklady.html', text: 'Zobacz też: opinia wychowawcy o uczniu dla poradni i na prośbę rodziców →' },
+  tool: {
+    name: 'EduDialog',
+    url: 'edudialog.html?mode=ppp',
+    campaign: 'opinia-do-sadu',
+    text: 'Wpisz potoczne, anonimowe notatki o uczniu (bez imienia, nazwiska i sygnatury sprawy), a EduDialog zamieni je w rzeczowy, neutralny tekst – fakty zamiast ocen. Dane ucznia dopiszesz dopiero w dokumencie szkoły. Za darmo, bez rejestracji.'
+  }
+});
 
 // Płatne pakiety grudniowe w sklepie naffy.io/edubox (od 17.11.2026). Strona z przykładami może mieć pole
 // `sklep: 'nazwa-kampanii'` – wtedy pod przykładami pokazuje się spokojna ramka „zobacz pakiet”, nie „kup teraz”.

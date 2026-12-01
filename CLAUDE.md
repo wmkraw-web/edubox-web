@@ -278,6 +278,15 @@ Po ręcznym zapisie z Redaktora Bloga (commit `blog-posts.js` prosto do main) st
 `.github/workflows/static-refresh.yml` (też po zmianie `apps.js`, `blog.html`, `seo.config.js`); automat z maila
 robi to sam w `add-blog-post.yml`. Rewrite z middleware nie działa lokalnie – sprawdza się go na podglądzie Vercel.
 
+**IndexNow (od 1.12.2026):** Bing daje ok. 2/3 wejść z wyszukiwarek (GA4, 16–29.11.2026), więc nowe i zmienione strony
+zgłaszamy mu od razu. Klucz to plik `77631e5c3c164b0ca625523935763c04.txt` w katalogu głównym (publiczny z założenia –
+nie usuwaj go ani nie zmieniaj nazwy), skrypt `scripts/indexnow.js` (adresy z `sitemap.xml` z `lastmod` z ostatnich
+2 dni; `--all`, `--days N`, `--dry`), workflow `indexnow.yml` po pushu zmieniającym `sitemap.xml` (czeka 4 min na
+Vercel) i codziennie ~6:37 (łapie commity automatów). Bing Webmaster Tools jest założony (właściciel, 1.12.2026).
+**Opinia o uczniu do sądu** (`opinia-o-uczniu-do-sadu-przyklady.html`, 1.12.2026, z zapytań w Search Console): bez numerów
+przepisów (niesprawdzone w ISAP), fakty zamiast ocen rodziców, dane z pisma sądu tylko do sporządzenia opinii (biuletyn UODO
+z 30.09.2024).
+
 **Lista mailingowa i „Bank zwrotów” (od 16.11.2026):** zapis adresu idzie przez serwer – `/api/verify-code`,
 akcja `newsletter-zapisz` (publiczna, limit 6/h na IP, bez logowania adresu) → kolekcja Firestore
 `newsletter_signups` na najwyższym poziomie, **niedostępna z przeglądarki** (identyfikator dokumentu = skrót

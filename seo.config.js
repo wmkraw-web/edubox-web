@@ -83,6 +83,7 @@ module.exports = {
     { path: 'opinia-nauczyciela-przedmiotu-o-uczniu-przyklady.html', changefreq: 'monthly', priority: '0.8', ogType: 'article' },
     { path: 'opinia-o-dziecku-przedszkolnym-do-poradni-przyklady.html', changefreq: 'monthly', priority: '0.8', ogType: 'article' },
     { path: 'opinia-o-uczniu-zdolnym-przyklady.html', changefreq: 'monthly', priority: '0.8', ogType: 'article' },
+    { path: 'opinia-o-uczniu-do-sadu-przyklady.html', changefreq: 'monthly', priority: '0.8', ogType: 'article' },
     { path: 'ocena-opisowa-srodroczna-klasa-1-przyklady.html', changefreq: 'monthly', priority: '0.8', ogType: 'article' },
     { path: 'ocena-opisowa-srodroczna-klasa-2-przyklady.html', changefreq: 'monthly', priority: '0.8', ogType: 'article' },
     { path: 'ocena-opisowa-srodroczna-klasa-3-przyklady.html', changefreq: 'monthly', priority: '0.8', ogType: 'article' },
