@@ -8,7 +8,9 @@ trafia też do PDF-u po ponownym uruchomieniu.
 Uruchamianie (ręcznie, poza npm test – wymaga Pythona z reportlab i czcionek DejaVu):
     pip install reportlab
     python3 scripts/generate-bank-zwrotow.py
-Wynik: pobierz/bank-zwrotow-nauczyciela.pdf
+Wynik: pobierz/bank-zwrotow-nauczyciela.pdf (wszystkie strony z przykładami)
+       pobierz/zwroty-do-opinii-o-uczniu.pdf (od 1.12.2026: tylko strony opinia-*, prezent na stronach z opiniami –
+       tam przychodzi ponad 1/3 ruchu z wyszukiwarek)
 """
 import json
 import os
@@ -26,10 +28,19 @@ from reportlab.platypus import (BaseDocTemplate, CondPageBreak, Frame, KeepToget
                                 PageTemplate, Paragraph, Spacer, Table, TableStyle)
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-OUT = os.path.join(ROOT, 'pobierz', 'bank-zwrotow-nauczyciela.pdf')
+VARIANTS = [
+    {'out': 'bank-zwrotow-nauczyciela.pdf', 'title': 'Bank zwrotów<br/>nauczyciela', 'name': 'Bank zwrotów nauczyciela',
+     'filter': lambda slug: True,
+     'sub': 'Ponad {n} gotowych sformułowań do opinii o uczniu, ocen opisowych, wiadomości do rodziców, sprawozdań i wpisów do dziennika.',
+     'utm': 'bank-zwrotow'},
+    {'out': 'zwroty-do-opinii-o-uczniu.pdf', 'title': 'Zwroty do opinii<br/>o uczniu', 'name': 'Zwroty do opinii o uczniu',
+     'filter': lambda slug: slug.startswith('opinia-'),
+     'sub': 'Ponad {n} sformułowań do opinii dla poradni i zespołu orzekającego, opinii wychowawcy, nauczyciela przedmiotu, '
+            'o dziecku w przedszkolu, o uczniu zdolnym i dla sądu. Mocne strony, trudności bez etykiet, pomoc i wnioski.',
+     'utm': 'zwroty-opinie', 'word': True},
+]
 FONTS = '/usr/share/fonts/truetype/dejavu'
 SITE = 'https://eduboxpro.pl'
-UTM = '?utm_source=pdf&utm_medium=bank-zwrotow'
 
 pdfmetrics.registerFont(TTFont('Sans', os.path.join(FONTS, 'DejaVuSans.ttf')))
 pdfmetrics.registerFont(TTFont('Sans-Bold', os.path.join(FONTS, 'DejaVuSans-Bold.ttf')))
@@ -87,22 +98,23 @@ def footer(canvas, doc):
     canvas.line(20 * mm, 15 * mm, 190 * mm, 15 * mm)
     canvas.setFont('Sans', 8)
     canvas.setFillColor(MUTED)
-    canvas.drawString(20 * mm, 10.5 * mm, 'Bank zwrotów nauczyciela · EduBox AI · eduboxpro.pl')
+    canvas.drawString(20 * mm, 10.5 * mm, f'{doc.title} · EduBox AI · eduboxpro.pl')
     canvas.drawRightString(190 * mm, 10.5 * mm, str(doc.page))
     canvas.restoreState()
 
 
-def build():
-    pages = load_pages()
+def build(v, all_pages):
+    pages = [p for p in all_pages if v['filter'](p['slug'])]
+    UTM = f"?utm_source=pdf&utm_medium={v['utm']}"
+    OUT = os.path.join(ROOT, 'pobierz', v['out'])
     total = sum(len(items) for p in pages for _, items in p['phrases'])
     rounded = total // 10 * 10
     story = []
 
     # Okładka
     story += [Spacer(1, 42 * mm), Paragraph('EDUBOX AI · DLA NAUCZYCIELI', S['kicker']), Spacer(1, 6 * mm),
-              Paragraph('Bank zwrotów<br/>nauczyciela', S['title']), Spacer(1, 7 * mm),
-              Paragraph(f'Ponad {rounded} gotowych sformułowań do opinii o uczniu, ocen opisowych, '
-                        'wiadomości do rodziców, sprawozdań i wpisów do dziennika.', S['sub']),
+              Paragraph(v['title'], S['title']), Spacer(1, 7 * mm),
+              Paragraph(v['sub'].format(n=rounded), S['sub']),
               Spacer(1, 16 * mm),
               box('<b>Jak korzystać.</b> Wybierz rozdział, skopiuj zwrot i dopasuj go do konkretnego ucznia – '
                   'zmień formę (uczeń/uczennica), dopisz przykład z własnych obserwacji. Zwroty są punktem wyjścia, '
@@ -112,7 +124,13 @@ def build():
               box('<b>Dane uczniów.</b> Jeśli pomagasz sobie narzędziami AI, nie wpisuj do nich imion, nazwisk ani '
                   'innych danych pozwalających rozpoznać dziecko. Imię dopisz dopiero w gotowym dokumencie.',
                   AMBER, AMBER_LINE),
-              Spacer(1, 14 * mm),
+              Spacer(1, 5 * mm)]
+    if v.get('word'):
+        story += [box('<b>Wzór opinii w Wordzie.</b> Układ opinii dla zespołu orzekającego zgodny z § 7 ust. 6–7 rozporządzenia '
+                      'z 2 marca 2026 r. (obszary ICF) – do pobrania za darmo: '
+                      f'<a href="{SITE}/edudruki.html{UTM}" color="#2563eb">eduboxpro.pl/edudruki.html</a>',
+                      SOFT, colors.HexColor('#bfdbfe'))]
+    story += [Spacer(1, 9 * mm),
               Paragraph(f'Pełne przykłady tekstów do każdego rozdziału: <a href="{SITE}/{UTM}" color="#2563eb">eduboxpro.pl</a>', S['sub']),
               PageBreak()]
 
@@ -149,22 +167,24 @@ def build():
     # Zakończenie
     story += [CondPageBreak(70 * mm), Paragraph('Na koniec', S['h1']), Spacer(1, 2 * mm),
               Paragraph('EduBox AI to ponad 60 darmowych narzędzi dla nauczycieli, prowadzonych przez jedną osobę. '
-                        'Jeśli ten bank zaoszczędził Ci choć jeden wieczór, podaj go dalej koleżance albo koledze z pokoju nauczycielskiego.', S['p']),
+                        'Jeśli ten plik zaoszczędził Ci choć jeden wieczór, podaj go dalej koleżance albo koledze z pokoju nauczycielskiego.', S['p']),
               Paragraph(f'Wszystkie narzędzia: <a href="{SITE}/{UTM}" color="#2563eb">eduboxpro.pl</a><br/>'
                         'Podziękować kawą można tutaj: <a href="https://buycoffee.to/magiccolor" color="#2563eb">buycoffee.to/magiccolor</a>', S['p'])]
 
     os.makedirs(os.path.dirname(OUT), exist_ok=True)
     doc = BaseDocTemplate(OUT, pagesize=A4, leftMargin=20 * mm, rightMargin=20 * mm, topMargin=18 * mm, bottomMargin=22 * mm,
-                          title='Bank zwrotów nauczyciela', author='EduBox AI – eduboxpro.pl',
+                          title=v['name'], author='EduBox AI – eduboxpro.pl',
                           subject='Gotowe sformułowania do opinii, ocen opisowych i wiadomości do rodziców', invariant=1)
     frame = Frame(doc.leftMargin, doc.bottomMargin, doc.width, doc.height, id='f', leftPadding=0, rightPadding=0, topPadding=0, bottomPadding=0)
     doc.addPageTemplates([PageTemplate(id='p', frames=[frame], onPage=footer)])
     doc.build(story)
-    print(f'[Bank zwrotów] {OUT}: {total} zwrotów w {len(pages)} rozdziałach, stron: {doc.page}')
+    print(f'[{v["name"]}] {OUT}: {total} zwrotów w {len(pages)} rozdziałach, stron: {doc.page}')
 
 
 if __name__ == '__main__':
     try:
-        build()
+        pages = load_pages()
+        for v in VARIANTS:
+            build(v, pages)
     except subprocess.CalledProcessError as error:
         sys.exit(f'Nie udało się wczytać zwrotów z generate-wzory.js: {error.stderr}')

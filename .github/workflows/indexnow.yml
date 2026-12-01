@@ -1,0 +1,32 @@
+name: IndexNow
+
+# Zgłasza Bingowi nowe i zmienione strony (lastmod z sitemap.xml z ostatnich 2 dni).
+# Po pushu czeka, aż Vercel opublikuje zmianę. Codzienny przebieg łapie commity automatów
+# (blog, „Co nowego”), bo commity z GITHUB_TOKEN nie uruchamiają innych workflow.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'sitemap.xml'
+  schedule:
+    - cron: '37 5 * * *'
+  workflow_dispatch:
+    inputs:
+      days:
+        description: 'Z ilu ostatnich dni zgłosić zmienione strony'
+        default: '2'
+
+jobs:
+  indexnow:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Czekaj na wdrożenie Vercel
+        if: github.event_name == 'push'
+        run: sleep 240
+      - name: Zgłoś strony
+        run: node scripts/indexnow.js --days "${{ github.event.inputs.days || '2' }}"
