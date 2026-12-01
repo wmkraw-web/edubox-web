@@ -298,7 +298,10 @@ z miejsca publicznego i je tam usuwa. Logika i testy: `api/_lib/newsletter.js`, 
 test pilnuje też, że `global-core.js` nie pisze adresów do Firestore). Zachętą do zapisu jest PDF
 `pobierz/bank-zwrotow-nauczyciela.pdf` (ponad 250 zwrotów) – buduje go `python3 scripts/generate-bank-zwrotow.py`
 (reportlab, ręcznie, poza `npm test`) ze zwrotów w `PAGES` z `generate-wzory.js`; po zmianie zwrotów uruchom go
-ponownie. Formularz jest na stronie głównej (`#lista`) i na każdej stronie `*-przyklady.html` (zwykły `fetch`, bez
+ponownie (ten sam skrypt robi też `pobierz/zwroty-do-opinii-o-uczniu.pdf` – tylko strony `opinia-*`). Na stronach `opinia-*`
+prezentem jest właśnie ten PDF (z linkiem do wzoru Word w `edudruki.html`), a ramka stoi zaraz po PIERWSZYM przykładzie
+(`PREZENTY`/`prezentBox` w `generate-wzory.js`, źródło zapisu `wzory-opinie`); pozostałe strony mają ogólny bank na dole.
+Przez 16–29.11.2026 ogólny bank dał 1 zapis. Formularz jest na stronie głównej (`#lista`) i na każdej stronie `*-przyklady.html` (zwykły `fetch`, bez
 Firebase); po zapisie pokazuje się przycisk pobrania, zdarzenie GA `newsletter_signup` (`signup_place`).
 **Wysyłki do listy jeszcze nie ma** – adresy tylko się zbierają.
 
