@@ -2203,6 +2203,45 @@ function sklepBox(campaign) {
 }
 
 const BANK_PDF = 'pobierz/bank-zwrotow-nauczyciela.pdf'; // generuje scripts/generate-bank-zwrotow.py
+// Prezent za zapis zależy od strony (od 1.12.2026). Strony opinia-* dostają PDF tylko ze zwrotami do opinii
+// i ramkę zaraz pod przykładami – przychodzi na nie ponad 1/3 ruchu z wyszukiwarek, a ogólny bank na dole
+// strony dał przez 2 tygodnie jeden zapis. Ramka stoi zaraz po PIERWSZYM przykładzie – przykłady są długie
+// i na telefonie ramka „pod przykładami” wypadała ponad 5000 px od góry strony. Oba pliki buduje scripts/generate-bank-zwrotow.py.
+const PREZENTY = {
+  ogolny: {
+    pdf: BANK_PDF, zrodlo: 'wzory', miejsce: 'bottom',
+    kicker: 'Prezent na start · PDF',
+    title: 'Bank zwrotów nauczyciela – ponad 250 sformułowań w jednym pliku',
+    text: 'Opinie, oceny opisowe, wiadomości do rodziców, sprawozdania i wpisy do dziennika. Zostaw e-mail, a plik pobierzesz od razu.',
+    link: 'Pobierz Bank zwrotów (PDF) ↓'
+  },
+  opinie: {
+    pdf: 'pobierz/zwroty-do-opinii-o-uczniu.pdf', zrodlo: 'wzory-opinie', miejsce: 'top',
+    kicker: 'Za darmo · PDF + wzór w Wordzie',
+    title: 'Zwroty do opinii o uczniu – wszystkie w jednym pliku do wydruku',
+    text: 'Ponad 90 sformułowań: mocne strony, trudności bez etykiet, dotychczasowa pomoc i wnioski – do opinii dla poradni, zespołu orzekającego, wychowawcy i sądu. W pliku link do wzoru opinii w Wordzie (układ z obszarami ICF). Zostaw e-mail, a plik pobierzesz od razu.',
+    link: 'Pobierz zwroty do opinii (PDF) ↓'
+  }
+};
+const prezentDla = p => PREZENTY[p.slug.startsWith('opinia-') ? 'opinie' : 'ogolny'];
+function prezentBox(p) {
+  const g = prezentDla(p);
+  return `
+    <section class="mb-10 bg-gradient-to-br from-indigo-600 to-purple-600 text-white rounded-2xl p-6" id="bank-zwrotow">
+      <p class="text-xs font-extrabold uppercase tracking-widest text-indigo-100 mb-2">${esc(g.kicker)}</p>
+      <h2 class="text-xl font-extrabold mb-2">${esc(g.title)}</h2>
+      <p class="text-sm text-indigo-100 mb-4">${esc(g.text)} Potem dostaniesz tylko krótką wiadomość, gdy pojawi się nowe narzędzie albo nowy zestaw przykładów.</p>
+      <form id="nl-form" data-zrodlo="${g.zrodlo}" class="flex flex-col sm:flex-row gap-2">
+        <label class="sr-only" for="nl-email">Adres e-mail</label>
+        <input id="nl-email" type="email" required autocomplete="email" placeholder="twoj@email.pl" class="flex-1 rounded-xl px-4 py-3 text-sm text-slate-900 placeholder-slate-400 outline-none">
+        <button type="submit" id="nl-btn" class="bg-slate-900 hover:bg-slate-800 text-white font-bold px-5 py-3 rounded-xl text-sm transition">Zapisz mnie i pobierz PDF</button>
+      </form>
+      <p id="nl-msg" class="text-sm font-bold mt-3 hidden" role="status"></p>
+      <a id="nl-pdf" href="/${g.pdf}" download class="hidden mt-3 inline-block bg-white text-indigo-700 font-extrabold px-5 py-3 rounded-xl text-sm hover:bg-indigo-50 transition">${esc(g.link)}</a>
+      <p class="text-xs text-indigo-100 mt-3">Zapis jest dobrowolny, bez zakładania konta. Wypiszesz się, odpowiadając na dowolną wiadomość. <a href="polityka-prywatnosci.html" class="underline">Polityka prywatności</a></p>
+    </section>
+`;
+}
 
 const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const bySlug = slug => PAGES.find(p => p.slug === slug);
@@ -2296,7 +2335,7 @@ ${p.examples.map((ex, i) => `        <article class="bg-white border border-slat
             <button type="button" data-copy="ex${i}" class="copy-btn shrink-0 text-sm font-bold bg-slate-100 hover:bg-indigo-600 hover:text-white text-slate-700 px-3 py-2 rounded-lg transition">Kopiuj</button>
           </div>
           <p id="ex${i}" class="ex-text text-[15px] leading-relaxed text-slate-700">${esc(ex.text)}</p>
-        </article>`).join('\n')}
+        </article>${i === 0 && prezentDla(p).miejsce === 'top' ? prezentBox(p) : ''}`).join('\n')}
       </div>
     </section>
 ${p.sklep ? sklepBox(p.sklep) : ''}
@@ -2313,20 +2352,7 @@ ${items.map(it => `            <li><button type="button" class="phrase text-left
       </div>
     </section>
 
-    <section class="mb-10 bg-gradient-to-br from-indigo-600 to-purple-600 text-white rounded-2xl p-6" id="bank-zwrotow">
-      <p class="text-xs font-extrabold uppercase tracking-widest text-indigo-100 mb-2">Prezent na start · PDF</p>
-      <h2 class="text-xl font-extrabold mb-2">Bank zwrotów nauczyciela – ponad 250 sformułowań w jednym pliku</h2>
-      <p class="text-sm text-indigo-100 mb-4">Opinie, oceny opisowe, wiadomości do rodziców, sprawozdania i wpisy do dziennika. Zostaw e-mail, a plik pobierzesz od razu. Potem dostaniesz tylko krótką wiadomość, gdy pojawi się nowe narzędzie albo nowy zestaw przykładów.</p>
-      <form id="nl-form" class="flex flex-col sm:flex-row gap-2">
-        <label class="sr-only" for="nl-email">Adres e-mail</label>
-        <input id="nl-email" type="email" required autocomplete="email" placeholder="twoj@email.pl" class="flex-1 rounded-xl px-4 py-3 text-sm text-slate-900 placeholder-slate-400 outline-none">
-        <button type="submit" id="nl-btn" class="bg-slate-900 hover:bg-slate-800 text-white font-bold px-5 py-3 rounded-xl text-sm transition">Zapisz mnie i pobierz PDF</button>
-      </form>
-      <p id="nl-msg" class="text-sm font-bold mt-3 hidden" role="status"></p>
-      <a id="nl-pdf" href="/${BANK_PDF}" download class="hidden mt-3 inline-block bg-white text-indigo-700 font-extrabold px-5 py-3 rounded-xl text-sm hover:bg-indigo-50 transition">Pobierz Bank zwrotów (PDF) ↓</a>
-      <p class="text-xs text-indigo-100 mt-3">Zapis jest dobrowolny, bez zakładania konta. Wypiszesz się, odpowiadając na dowolną wiadomość. <a href="polityka-prywatnosci.html" class="underline">Polityka prywatności</a></p>
-    </section>
-
+${prezentDla(p).miejsce === 'bottom' ? prezentBox(p) : ''}
     <section class="mb-8">
       <h2 class="text-xl font-extrabold text-slate-900 mb-3">Najczęstsze błędy</h2>
       <ul class="space-y-2">
@@ -2388,7 +2414,7 @@ ${PAGES.filter(o => o.slug !== p.slug).map(o => `        <li><a href="${o.slug}"
         btn.disabled = true; btn.textContent = 'Zapisuję…';
         fetch('/api/verify-code', {
           method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ action: 'newsletter-zapisz', email: document.getElementById('nl-email').value, page: location.pathname, zrodlo: 'wzory',
+          body: JSON.stringify({ action: 'newsletter-zapisz', email: document.getElementById('nl-email').value, page: location.pathname, zrodlo: form.getAttribute('data-zrodlo') || 'wzory',
             utmSource: params.get('utm_source'), utmMedium: params.get('utm_medium'), utmCampaign: params.get('utm_campaign') })
         }).then(function (res) { return res.json().catch(function () { return {}; }).then(function (data) { return { ok: res.ok, data: data }; }); })
           .then(function (r) {
@@ -2397,7 +2423,7 @@ ${PAGES.filter(o => o.slug !== p.slug).map(o => `        <li><a href="${o.slug}"
             msg.textContent = 'Zapisano! Plik jest gotowy:';
             form.classList.add('hidden');
             document.getElementById('nl-pdf').classList.remove('hidden');
-            try { if (window.gtag) gtag('event', 'newsletter_signup', { signup_place: 'wzory' }); } catch (e) {}
+            try { if (window.gtag) gtag('event', 'newsletter_signup', { signup_place: form.getAttribute('data-zrodlo') || 'wzory' }); } catch (e) {}
           })
           .catch(function () { msg.classList.remove('hidden'); msg.textContent = 'Brak połączenia. Spróbuj ponownie za chwilę.'; btn.disabled = false; btn.textContent = 'Zapisz mnie i pobierz PDF'; });
       });
