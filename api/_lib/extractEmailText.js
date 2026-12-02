@@ -24,19 +24,41 @@ function decodeBody(body, encoding) {
     return body;
 }
 
+// Encje HTML: Buycoffee od 12.2026 wysyła maile TYLKO w HTML i część polskich liter koduje encjami
+// (np. "z&#322;" zamiast "zł", "Kto&#347;" zamiast "Ktoś"). Bez dekodowania wzorzec kwoty
+// "... zł" nie trafiał i wpłata kończyła się alertem "Nierozpoznana wiadomość" (2.12.2026).
+const NAMED_ENTITIES = {
+    nbsp: ' ', amp: '&', lt: '<', gt: '>', quot: '"', apos: "'",
+    zwnj: '', zwj: '', shy: '', thinsp: ' ', hairsp: ' ', ensp: ' ', emsp: ' ',
+    ndash: '–', mdash: '—', hellip: '…', bdquo: '„', rdquo: '”', ldquo: '“', lsquo: '‘', rsquo: '’',
+    oacute: 'ó', Oacute: 'Ó', euro: '€', copy: '©'
+};
+
+function decodeHtmlEntities(str) {
+    return str.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (whole, ent) => {
+        if (ent[0] === '#') {
+            const code = ent[1] === 'x' || ent[1] === 'X' ? parseInt(ent.slice(2), 16) : parseInt(ent.slice(1), 10);
+            // Zero-width i inne niewidoczne znaki (preheader mailingów) wycinamy, zwykłe zamieniamy na znak.
+            if (code === 0x200b || code === 0x200c || code === 0x200d || code === 0xfeff || code === 0xad) return '';
+            try { return String.fromCodePoint(code); } catch (e) { return whole; }
+        }
+        return Object.prototype.hasOwnProperty.call(NAMED_ENTITIES, ent) ? NAMED_ENTITIES[ent] : whole;
+    });
+}
+
 function stripHtml(html) {
-    return html
+    const text = html
+        .replace(/<head[\s\S]*?<\/head>/gi, '') // <title> i style z nagłówka to nie treść maila
+        .replace(/<!--[\s\S]*?-->/g, '') // komentarze, w tym warunkowe bloki Outlooka <!--[if mso]>
         .replace(/<style[\s\S]*?<\/style>/gi, '')
         .replace(/<script[\s\S]*?<\/script>/gi, '')
         .replace(/<br\s*\/?>/gi, '\n')
-        .replace(/<\/p>/gi, '\n')
-        .replace(/<[^>]+>/g, '')
-        .replace(/&nbsp;/gi, ' ')
-        .replace(/&amp;/gi, '&')
-        .replace(/&lt;/gi, '<')
-        .replace(/&gt;/gi, '>')
-        .replace(/&quot;/gi, '"')
-        .replace(/&#39;/gi, "'");
+        .replace(/<\/(p|div|tr|li|h[1-6])>/gi, '\n')
+        .replace(/<[^>]+>/g, '');
+    return decodeHtmlEntities(text)
+        .replace(/[ \t\u00a0\u200a]+/g, ' ')
+        .replace(/ *\r?\n */g, '\n')
+        .replace(/\n{3,}/g, '\n\n');
 }
 
 function parseHeaders(block) {
@@ -106,4 +128,4 @@ function extractEmailText(rawSource) {
     return result ? result.text.trim() : '';
 }
 
-module.exports = { extractEmailText };
+module.exports = { extractEmailText, decodeHtmlEntities };
