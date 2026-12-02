@@ -146,6 +146,19 @@ export default async function handler(req, res) {
                                 text: `Cześć!\n\n${yearly ? 'Dziękujemy za roczne wsparcie EduBox AI' : 'Dziękujemy za postawioną kawę dla EduBox AI'} — to naprawdę dużo dla nas znaczy!\n\nOto Twój kod dostępu PRO:\n\n${code}\n\nWpisz go na eduboxpro.pl (przycisk odblokowania Premium w dowolnym narzędziu) — dostaniesz ${plan.label} pełnego dostępu PRO${yearly ? ', liczone od dziś' : ''}.\n\nDzięki, że jesteś z nami!\nZespół EduBox AI`
                             });
                             results.processed++;
+
+                            // Potwierdzenie dla właściciela (od 2.12.2026): wcześniej mail szedł tylko przy
+                            // błędzie, więc po udanej wpłacie nie było żadnego śladu poza arkuszem i Wysłanymi.
+                            // Osobny try - nieudane potwierdzenie nie może cofnąć już wysłanego kodu.
+                            try {
+                                await sendEmail(transporter, {
+                                    to: process.env.GMAIL_ADDRESS,
+                                    subject: `✅ Kawa obsłużona: ${parsed.amount} zł → ${code}`,
+                                    text: `Wpłata z Buycoffee obsłużona automatycznie.\n\nWspierający: ${parsed.payerName} (${parsed.payerEmail})\nKwota: ${parsed.amount} zł\nKod: ${code} (${plan.label})\n\nKod zapisany w arkuszu Coffee_Codes i wysłany wspierającemu.`
+                                });
+                            } catch (confirmError) {
+                                results.errors.push({ uid, folder: box.path, message: `Kod wysłany, ale potwierdzenie dla właściciela nie wyszło: ${confirmError.message}` });
+                            }
                         }
 
                         // Oznacz jako przeczytane NIEZALEŻNIE od wyniku, żeby nie przetwarzać ponownie.
