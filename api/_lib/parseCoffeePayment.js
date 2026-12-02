@@ -9,10 +9,14 @@
 //
 // Jeśli mail jest odpowiedzią/wątkiem i zawiera ten fragment więcej niż raz (np. cytowana
 // wcześniejsza wiadomość), bierzemy OSTATNIE wystąpienie - ono odpowiada najświeższej wpłacie.
+const { decodeHtmlEntities } = require('./extractEmailText');
+
 function parseCoffeePayment(rawText) {
     if (!rawText || typeof rawText !== 'string') {
         return { ok: false, reason: 'Brak tekstu wejściowego.' };
     }
+    // Druga linia obrony: gdyby encje HTML ("z&#322;") przeszły przez extractEmailText, dekodujemy je tutaj.
+    rawText = decodeHtmlEntities(rawText);
 
     // Wyrażenie regularne zamiast ręcznego liczenia pozycji znaków (substring/indexOf) - dużo
     // odporniejsze na drobne zmiany formatowania (spacje, złamania linii, kropka na końcu itp.),

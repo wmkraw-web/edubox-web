@@ -98,5 +98,13 @@ test('Próbka 7 (null) - nie wywala się, zgłasza błąd', () => {
     assert.strictEqual(result.ok, false);
 });
 
+// --- Próbka 8: encje HTML w tekście (Buycoffee 12.2026: "z&#322;") ---
+test('Próbka 8 (encje HTML "z&#322;") - parser sam je dekoduje', () => {
+    const result = parseCoffeePayment('Wspieraj&#261;cy Jan Testowy (jan.testowy@example.com) w&#322;a&#347;nie przekaza&#322; Ci wsparcie w wysoko&#347;ci 50,00 z&#322;.');
+    assert.strictEqual(result.ok, true, result.reason);
+    assert.strictEqual(result.payerEmail, 'jan.testowy@example.com');
+    assert.strictEqual(result.amount, '50,00');
+});
+
 console.log(`\n${passed} zaliczone, ${failed} niezaliczone`);
 if (failed > 0) process.exit(1);
