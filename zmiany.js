@@ -3,6 +3,13 @@
 // Najnowsze wpisy na początku tablicy.
 window.CO_NOWEGO = [
     {
+        "id": "2026-12-07-kody-pro-buycoffee-naprawione-wysylki-po-wplacie",
+        "date": "2026-12-07",
+        "tag": "Poprawka",
+        "title": "Kody PRO (Buycoffee) — naprawione wysyłki po wpłacie",
+        "description": "Po wpłacie przez Buycoffee kody PRO znów przychodzą poprawnie. Usunięto błąd powodujący komunikat „Nierozpoznana wiadomość”."
+    },
+    {
         "id": "2026-11-23-edugenerator-pro-linki-do-nowych-gotowych-przykladow",
         "date": "2026-11-23",
         "tag": "Ulepszenie",
