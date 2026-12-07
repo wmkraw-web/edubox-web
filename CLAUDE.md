@@ -703,7 +703,7 @@ Lista aktów, na których się opieramy (z plikami, które z nich korzystają), 
 `npm run legal:check` porównuje bieżący stan aktów ze snapshotem (nowelizacje, teksty jednolite,
 uchylenia), a `.github/workflows/legal-check.yml` robi to co poniedziałek (zmiana = czerwony przebieg
 i mail z GitHuba). Po przejrzeniu zmian i poprawieniu treści: `npm run legal:update` + commit.
-Nowy akt w treściach = dopisz go do `legal-acts.json` (i do listy plików w `usedIn`). Uwaga: w sandboxie
+Nowy akt w treściach = dopisz go do `legal-acts.json` (i do listy plików w `usedIn`). **Nowelizacja przejrzana, ale jeszcze nieobowiązująca** (7.12.2026: DU/2026/1527 „wychowanie patriotyczne” – Prawo oświatowe od 1.03.2027, KN od 1.01.2028; DU/2026/1605 – Prawo oświatowe od 1.01.2028): dopisz jej numer do snapshotu i wpis do pola `pending` aktu (`eli`, `from`, `note`). Raport pokazuje ją jako CZEKA, a od dnia `from` daje czerwony przebieg (TERMIN), dopóki treści nie zostaną poprawione i wpis usunięty – dzięki temu zmiana nie ginie po przejrzeniu. Uwaga: w sandboxie
 deweloperskim `api.sejm.gov.pl` jest zablokowany (403 z proxy) – weryfikację nowych przepisów robi
 użytkownik albo CI, nigdy „z pamięci”. Publiczna strona `przepisy-i-rodo.html`
 (lista aktów, rejestr zmian, RODO) jest generowana przez `node scripts/generate-przepisy.js`
