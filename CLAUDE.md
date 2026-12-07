@@ -43,7 +43,11 @@ wzorów (np. EduDialog).
   może więc zażądać dowolnego (drogiego) modelu — whitelist chroni przed nadużyciem.
   **Wycofania modeli (przegląd 7.12.2026):** gpt-4o / gpt-4o-mini / gpt-4.1 / gpt-4.1-mini wyłączane 14.01.2027
   (zamiennik gpt-6-luna, 0,10/0,50 USD za 1M), gpt-4o-mini-tts (głos NOVY) 6.01.2027 – zamiennik tylko przez
-  Realtime API. Lista dat: `scripts/model-deprecations.json`; `npm run modele:check` (w `npm test`) wywala test,
+  Realtime API, więc od 12.2026 **głos NOVY** (`/api/chat`, `mode: 'tts'`) idzie przez `api/_lib/realtimeTts.js`:
+  WebSocket z serwera do `gpt-realtime-2.1-mini` (głos `marin`, klucz w nagłówku, nigdy w przeglądarce), tekst
+  poza rozmową (`conversation: 'none'`) z poleceniem „przeczytaj słowo w słowo”, PCM16 24 kHz → MP3 64 kb/s
+  (`@breezystack/lamejs`, ładowany przez `import()` – ma tylko ESM); surowy WAV z 2 min mowy przebiłby ~4,5 MB.
+  `index.html` bez zmian (dalej dostaje `audio/mpeg`). Testy na lokalnym serwerze WS: `realtimeTts.test.js` (w `api:check`). Lista dat: `scripts/model-deprecations.json`; `npm run modele:check` (w `npm test`) wywala test,
   gdy w `api/` stoi model po dacie wyłączenia, i ostrzega 45 dni wcześniej. Uzupełniaj listę przy comiesięcznym
   przeglądzie (zaplanowany przegląd w projekcie Claude – pierwszy poniedziałek miesiąca).
   Modele rozumujące (`gpt-5*`, `gpt-6*`, `o*`) NIE przyjmują `temperature` (wysyłamy
