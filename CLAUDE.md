@@ -76,6 +76,10 @@ wzorów (np. EduDialog).
   ciasno przyciętej twarzy.
 
 **Automatyzacje poza repo:**
+- **Modele OpenAI w Make (7.12.2026):** gpt-5 / gpt-5-mini wyłączone 11.12.2026. Teksty z wyczuciem (blog, Wesoły piątek,
+  Co nowego, Przerwa z Adą) → gpt-6.1-sol; piny i posty → gpt-6.1-terra; jedno zdanie opisu sceny liska → gpt-6-luna.
+  `reasoning_effort` bez zmian (`minimal` działa także w gpt-6.x). Scenariuszy z adresem właściciela w module maila
+  nie da się zmienić przez API z sesji Claude – te przestawia się ręcznie w edytorze Make.
 - **Make.com** – pełna, aktualna mapa wszystkich scenariuszy: dokument „EduBox – mapa automatyzacji Make”
   (https://claude.ai/artifact/JnaAWonK7oQY3mPyJSkcXQ, stan 22.10.2026; dawny Word z 31.08 = archiwum).
   YouTube Shorts – jeden film dziennie, dwie serie na zmianę według parzystości dnia roku
@@ -86,7 +90,7 @@ wzorów (np. EduDialog).
     narzędzia (nie strony głównej), w sob/nd też rolka na FB. Od 22.10.2026 5 palet (etykieta narzędzia
     + karta odpowiedzi) zmienianych co odcinek: zmienna `pal = floor(DDD/2) % 5` → `switch(1.pal; …)`.
   - *"YOUTUBE-Przerwa z Adą"* (id 8124770, od 22.10.2026) — dni PARZYSTE 17:00, wesoły Short: formaty
-    `pov / slownik / plan / zgadnij` po kolei (`floor(DDD/2) % 4`), gpt-5 (`reasoning_effort` medium) pisze żart
+    `pov / slownik / plan / zgadnij` po kolei (`floor(DDD/2) % 4`), gpt-6.1-sol (`reasoning_effort` medium; do 7.12.2026 gpt-5) pisze żart
     + JEDNO narzędzie z `Ada_Katalog`, 2 obrazki GPT Image 2.5 `edit` z Adą jako wzorem (napis wpisany w obrazek),
     głos Ady, kategoria Rozrywka, historia tematów w magazynie 229323 (rekord `przerwa-historia`).
     Kadr 9:16 = rozmyte tło z DOLNEJ połowy obrazka (`c_crop,h_0.5,g_south`) + cały obrazek 2:3 na środku –
@@ -105,7 +109,7 @@ wzorów (np. EduDialog).
     Zvid, ta sama trasa błędu 403 co Minuta. Zastąpił „YOUTUBE-shorty-problemy-nauczyciela” (dublował Adę,
     miał klucz fal wpisany jawnie – usunięty).
   - *"WESOŁY PIĄTEK"* (od 22.10.2026, 3 scenariusze + magazyn danych „Wesoły piątek – propozycje” 228919):
-    **1** (8116611, czw 18:00) – format z numeru tygodnia ISO (słownik / bingo / versus / pov / zgadnij), gpt-5 (`reasoning_effort`
+    **1** (8116611, czw 18:00) – format z numeru tygodnia ISO (słownik / bingo / versus / pov / zgadnij), gpt-6.1-sol (`reasoning_effort`
     medium) pisze 2 warianty z katalogu `Ada_Katalog`, GPT Image 2.5 `quality: high` 1024×1536 (versus/pov przez `edit`
     z Adą jako wzorem postaci), zapis pod kluczem `GGGG-[W]WW`, mail do Witolda z przyciskami. Bezpiecznik: gdy rekord
     tygodnia już jest, nic nie robi (ponowne generowanie = usuń rekord). **2** (8116575, webhook 3956409) – przyciski
@@ -119,7 +123,7 @@ wzorów (np. EduDialog).
     **5333588** „Pomysł na zajęcia” 15:00 (`Ada_Katalog`, rotacja wierszy). Każda seria ma 5 układów zmienianych
     co dzień (`switch((DDD + przesunięcie 0/2/4) % 5)` w module 80): narzędzie – makieta / przed-po / 3 kroki / scena
     z Adą / „15 sekund”; pokój – scena i komiks z Adą / dymek / zamiast-spróbuj / 3 porady; pomysł – kroki / flat-lay /
-    checklista / scena z Adą / planer. gpt-5 (`reasoning_effort: low`, JSON `narzedzie/tytul/opis/prompt_obrazu`)
+    checklista / scena z Adą / planer. gpt-6.1-terra (`reasoning_effort: low`, JSON `narzedzie/tytul/opis/prompt_obrazu`)
     wypełnia szablon układu dnia; etykietę serii, „eduboxpro.pl”, paletę i zakaz innych napisów dokleja Make (moduły
     86/87). Układy z Adą idą przez `edit` z jej zdjęciem (strój na sztywno: indygo marynarka + ametystowa bluzka).
     Ciało pina do `/v5/pins` przez `json:TransformToJSON` (cudzysłowy w opisie nie psują JSON-a). Nazwa narzędzia
@@ -128,9 +132,9 @@ wzorów (np. EduDialog).
     zamiast Pinteresta i arkusza.
   - *Blog i „Co nowego” – automat wpisów* (od 22.10.2026, magazyn „Publikacje – propozycje” 229323, webhook 3958930):
     **BLOG 1** (8123685, wt 9:00) – pierwszy wolny temat z `Blog_Tematy` (kol. C pusta; kategorie Prawo oświatowe / Awans
-    zawodowy / Podstawa programowa pomijane – te wpisy pisze właściciel po sprawdzeniu w ISAP), gpt-5 medium pisze JSON
+    zawodowy / Podstawa programowa pomijane – te wpisy pisze właściciel po sprawdzeniu w ISAP), gpt-6.1-sol medium pisze JSON
     `title/excerpt/category/icon/content`, kol. C = „propozycja – data”, mail z podglądem i Publikuj/Pomiń.
-    **CO NOWEGO 1** (8123701, pn 9:00) – commity z 7 dni (GitHub API, bez commitów bota) → gpt-5 wybiera 0–3 zmiany
+    **CO NOWEGO 1** (8123701, pn 9:00) – commity z 7 dni (GitHub API, bez commitów bota) → gpt-6.1-sol wybiera 0–3 zmiany
     widoczne dla nauczycieli → mail. **PUBLIKACJE 2** (webhook) – klik → `repository_dispatch` `add-blog-post` /
     `add-co-nowego` przez zapisany w Make klucz HTTP (keychain 220360, nagłówek Authorization; token NIE w blueprincie). Webhook (8123722)
     sprawdza sekret `t` w linku i status „czeka” – drugi klik daje „link nieaktualny”. Bez kliknięcia nic nie wychodzi.
