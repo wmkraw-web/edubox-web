@@ -2,6 +2,7 @@ import { isRateLimited } from './_lib/rateLimit.js';
 import { handleVerify } from './_lib/scamCheck.js';
 import { scrubPersonalData } from './_lib/pii.js';
 import { handleWordCheck } from './_lib/wordCheck.js';
+import { synthesizeMp3 } from './_lib/realtimeTts.js';
 
 const TTS_RATE_WINDOW_MS = 5 * 60 * 1000;
 const TTS_RATE_MAX_REQUESTS = 12;
@@ -60,45 +61,22 @@ async function handleTts(req, res) {
     return res.status(500).json({ message: 'Brak konfiguracji klucza OpenAI na serwerze' });
   }
 
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 30000);
-
   try {
-    const openAiResponse = await fetch('https://api.openai.com/v1/audio/speech', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': `Bearer ${process.env.OPENAI_API_KEY}`
-      },
-      body: JSON.stringify({
-        model: 'gpt-4o-mini-tts',
-        voice: 'marin',
-        input: text,
-        instructions: 'Mów po polsku naturalnym, ciepłym i przyjaznym kobiecym głosem. Brzmij jak inteligentna, życzliwa i lekko żartobliwa asystentka. Zachowaj spokojne tempo, wyraźną dykcję i profesjonalny, ale nieformalny ton. Nie przesadzaj z teatralnością.',
-        response_format: 'mp3'
-      }),
-      signal: controller.signal
-    });
-
-    if (!openAiResponse.ok) {
-      const errorBody = await openAiResponse.text();
-      console.error('NOVA TTS - błąd OpenAI:', openAiResponse.status, errorBody);
-      return res.status(502).json({ message: 'OpenAI nie wygenerowało głosu NOVY' });
-    }
-
-    const audioBuffer = Buffer.from(await openAiResponse.arrayBuffer());
+    // gpt-4o-mini-tts (/v1/audio/speech) OpenAI wyłącza 6.01.2027 – następca działa tylko przez Realtime API.
+    const audioBuffer = await synthesizeMp3(text, { apiKey: process.env.OPENAI_API_KEY, timeoutMs: 90000 });
     res.setHeader('Content-Type', 'audio/mpeg');
     res.setHeader('Content-Length', audioBuffer.length);
     res.setHeader('Cache-Control', 'private, no-store');
     return res.status(200).send(audioBuffer);
   } catch (error) {
-    console.error('NOVA TTS - błąd serwera:', error);
-    const message = error.name === 'AbortError'
+    console.error('NOVA TTS - błąd:', error.code || '', error.message);
+    if (error.code === 'openai') {
+      return res.status(502).json({ message: 'OpenAI nie wygenerowało głosu NOVY' });
+    }
+    const message = error.code === 'timeout'
       ? 'Generowanie głosu trwało zbyt długo'
       : 'Nie udało się wygenerować głosu NOVY';
     return res.status(500).json({ message });
-  } finally {
-    clearTimeout(timeout);
   }
 }
 
