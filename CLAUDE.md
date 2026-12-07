@@ -32,14 +32,20 @@ wzorów (np. EduDialog).
   tekstowych. Body: `{ prompt, system, temperature, format: "json"|"text", model, stream, verbosity }`.
   `model` NIE trafia bezpośrednio do OpenAI — `resolveModelChain()` mapuje go
   na łańcuch modeli z automatycznym fallbackiem (przy błędzie modelu oraz 429/5xx):
-  `model: "strong"` (dokumenty urzędowe/prawne) ze strumieniem → `gpt-6.1-sol → gpt-5.4-mini → gpt-4.1 → gpt-4o-mini`
+  `model: "strong"` (dokumenty urzędowe/prawne) ze strumieniem → `gpt-6.1-sol → gpt-5.4-mini → gpt-6.1-terra → gpt-6-luna`
   (wybór z testów 6.10.2026: najrzetelniejsze IPET/WOPFU/opinie; pełny IPET ≈ 0,30 zł, ~100 s, ale pisze
-  wolno – dlatego tylko ze strumieniem); `strong` BEZ strumienia → `gpt-5.4-mini → gpt-4.1 → gpt-4o-mini`
+  wolno – dlatego tylko ze strumieniem); `strong` BEZ strumienia → `gpt-5.4-mini → gpt-6.1-terra → gpt-6-luna`
   (narzędzie przestawione na strumień automatycznie dostaje mocniejszy model);
-  `"balanced"` (dłuższe materiały robocze) → `gpt-5.4-mini → gpt-4.1-mini → gpt-4o-mini`;
-  znany model z `KNOWN_MODELS` próbuje siebie, potem `gpt-4o-mini`; nieznany/pominięty
-  oraz prośby o stary `gpt-4o-mini` → domyślnie `gpt-4.1-mini → gpt-4o-mini`. Klient nie
+  `"balanced"` (dłuższe materiały robocze) → `gpt-5.4-mini → gpt-6.1-terra → gpt-6-luna`;
+  znany model z `KNOWN_MODELS` próbuje siebie, potem `gpt-6-luna`; nieznany/pominięty
+  oraz prośby o stary `gpt-4o-mini` → domyślnie `gpt-6-luna → gpt-5.4-mini`. Wycofane nazwy
+  (`gpt-5*`, `o3`, `o4-mini`, `gpt-4o`, `gpt-4.1*`) mapuje `RETIRED_MODELS` na następców. Klient nie
   może więc zażądać dowolnego (drogiego) modelu — whitelist chroni przed nadużyciem.
+  **Wycofania modeli (przegląd 7.12.2026):** gpt-4o / gpt-4o-mini / gpt-4.1 / gpt-4.1-mini wyłączane 14.01.2027
+  (zamiennik gpt-6-luna, 0,10/0,50 USD za 1M), gpt-4o-mini-tts (głos NOVY) 6.01.2027 – zamiennik tylko przez
+  Realtime API. Lista dat: `scripts/model-deprecations.json`; `npm run modele:check` (w `npm test`) wywala test,
+  gdy w `api/` stoi model po dacie wyłączenia, i ostrzega 45 dni wcześniej. Uzupełniaj listę przy comiesięcznym
+  przeglądzie (zaplanowany przegląd w projekcie Claude – pierwszy poniedziałek miesiąca).
   Modele rozumujące (`gpt-5*`, `gpt-6*`, `o*`) NIE przyjmują `temperature` (wysyłamy
   `reasoning_effort: "low"`, a dla wersji zwięzłych `verbosity: "low"`) — bez tego cicho
   spadały na słabszy model. `stream: true` → odpowiedź `text/plain` płynie na bieżąco
@@ -76,6 +82,10 @@ wzorów (np. EduDialog).
   ciasno przyciętej twarzy.
 
 **Automatyzacje poza repo:**
+- **Modele OpenAI w Make (7.12.2026):** gpt-5 / gpt-5-mini wyłączone 11.12.2026. Teksty z wyczuciem (blog, Wesoły piątek,
+  Co nowego, Przerwa z Adą) → gpt-6.1-sol; piny i posty → gpt-6.1-terra; jedno zdanie opisu sceny liska → gpt-6-luna.
+  `reasoning_effort` bez zmian (`minimal` działa także w gpt-6.x). Scenariuszy z adresem właściciela w module maila
+  nie da się zmienić przez API z sesji Claude – te przestawia się ręcznie w edytorze Make.
 - **Make.com** – pełna, aktualna mapa wszystkich scenariuszy: dokument „EduBox – mapa automatyzacji Make”
   (https://claude.ai/artifact/JnaAWonK7oQY3mPyJSkcXQ, stan 22.10.2026; dawny Word z 31.08 = archiwum).
   YouTube Shorts – jeden film dziennie, dwie serie na zmianę według parzystości dnia roku
@@ -86,7 +96,7 @@ wzorów (np. EduDialog).
     narzędzia (nie strony głównej), w sob/nd też rolka na FB. Od 22.10.2026 5 palet (etykieta narzędzia
     + karta odpowiedzi) zmienianych co odcinek: zmienna `pal = floor(DDD/2) % 5` → `switch(1.pal; …)`.
   - *"YOUTUBE-Przerwa z Adą"* (id 8124770, od 22.10.2026) — dni PARZYSTE 17:00, wesoły Short: formaty
-    `pov / slownik / plan / zgadnij` po kolei (`floor(DDD/2) % 4`), gpt-5 (`reasoning_effort` medium) pisze żart
+    `pov / slownik / plan / zgadnij` po kolei (`floor(DDD/2) % 4`), gpt-6.1-sol (`reasoning_effort` medium; do 7.12.2026 gpt-5) pisze żart
     + JEDNO narzędzie z `Ada_Katalog`, 2 obrazki GPT Image 2.5 `edit` z Adą jako wzorem (napis wpisany w obrazek),
     głos Ady, kategoria Rozrywka, historia tematów w magazynie 229323 (rekord `przerwa-historia`).
     Kadr 9:16 = rozmyte tło z DOLNEJ połowy obrazka (`c_crop,h_0.5,g_south`) + cały obrazek 2:3 na środku –
@@ -105,7 +115,7 @@ wzorów (np. EduDialog).
     Zvid, ta sama trasa błędu 403 co Minuta. Zastąpił „YOUTUBE-shorty-problemy-nauczyciela” (dublował Adę,
     miał klucz fal wpisany jawnie – usunięty).
   - *"WESOŁY PIĄTEK"* (od 22.10.2026, 3 scenariusze + magazyn danych „Wesoły piątek – propozycje” 228919):
-    **1** (8116611, czw 18:00) – format z numeru tygodnia ISO (słownik / bingo / versus / pov / zgadnij), gpt-5 (`reasoning_effort`
+    **1** (8116611, czw 18:00) – format z numeru tygodnia ISO (słownik / bingo / versus / pov / zgadnij), gpt-6.1-sol (`reasoning_effort`
     medium) pisze 2 warianty z katalogu `Ada_Katalog`, GPT Image 2.5 `quality: high` 1024×1536 (versus/pov przez `edit`
     z Adą jako wzorem postaci), zapis pod kluczem `GGGG-[W]WW`, mail do Witolda z przyciskami. Bezpiecznik: gdy rekord
     tygodnia już jest, nic nie robi (ponowne generowanie = usuń rekord). **2** (8116575, webhook 3956409) – przyciski
@@ -119,7 +129,7 @@ wzorów (np. EduDialog).
     **5333588** „Pomysł na zajęcia” 15:00 (`Ada_Katalog`, rotacja wierszy). Każda seria ma 5 układów zmienianych
     co dzień (`switch((DDD + przesunięcie 0/2/4) % 5)` w module 80): narzędzie – makieta / przed-po / 3 kroki / scena
     z Adą / „15 sekund”; pokój – scena i komiks z Adą / dymek / zamiast-spróbuj / 3 porady; pomysł – kroki / flat-lay /
-    checklista / scena z Adą / planer. gpt-5 (`reasoning_effort: low`, JSON `narzedzie/tytul/opis/prompt_obrazu`)
+    checklista / scena z Adą / planer. gpt-6.1-terra (`reasoning_effort: low`, JSON `narzedzie/tytul/opis/prompt_obrazu`)
     wypełnia szablon układu dnia; etykietę serii, „eduboxpro.pl”, paletę i zakaz innych napisów dokleja Make (moduły
     86/87). Układy z Adą idą przez `edit` z jej zdjęciem (strój na sztywno: indygo marynarka + ametystowa bluzka).
     Ciało pina do `/v5/pins` przez `json:TransformToJSON` (cudzysłowy w opisie nie psują JSON-a). Nazwa narzędzia
@@ -128,9 +138,9 @@ wzorów (np. EduDialog).
     zamiast Pinteresta i arkusza.
   - *Blog i „Co nowego” – automat wpisów* (od 22.10.2026, magazyn „Publikacje – propozycje” 229323, webhook 3958930):
     **BLOG 1** (8123685, wt 9:00) – pierwszy wolny temat z `Blog_Tematy` (kol. C pusta; kategorie Prawo oświatowe / Awans
-    zawodowy / Podstawa programowa pomijane – te wpisy pisze właściciel po sprawdzeniu w ISAP), gpt-5 medium pisze JSON
+    zawodowy / Podstawa programowa pomijane – te wpisy pisze właściciel po sprawdzeniu w ISAP), gpt-6.1-sol medium pisze JSON
     `title/excerpt/category/icon/content`, kol. C = „propozycja – data”, mail z podglądem i Publikuj/Pomiń.
-    **CO NOWEGO 1** (8123701, pn 9:00) – commity z 7 dni (GitHub API, bez commitów bota) → gpt-5 wybiera 0–3 zmiany
+    **CO NOWEGO 1** (8123701, pn 9:00) – commity z 7 dni (GitHub API, bez commitów bota) → gpt-6.1-sol wybiera 0–3 zmiany
     widoczne dla nauczycieli → mail. **PUBLIKACJE 2** (webhook) – klik → `repository_dispatch` `add-blog-post` /
     `add-co-nowego` przez zapisany w Make klucz HTTP (keychain 220360, nagłówek Authorization; token NIE w blueprincie). Webhook (8123722)
     sprawdza sekret `t` w linku i status „czeka” – drugi klik daje „link nieaktualny”. Bez kliknięcia nic nie wychodzi.
@@ -419,7 +429,7 @@ bez AI**: wzrost rozmiaru między wpisami, „krwawi / nie goi się / sączy”,
 JPEG 0,82), zaszyfrowane TYM SAMYM kluczem danych i trzymane w **IndexedDB** (`eduboxZdrowieFoto`) – localStorage ma
 ok. 5 MB na całą stronę i kilka zdjęć by go zapchało. Kopia zapasowa niesie je w polu `zdjecia` (już zaszyfrowane).
 Zdjęcie wychodzi do AI **dopiero po osobnym `confirm`** i leci samo, bez reszty kartoteki, do `/api/describe-image`
-z `mode: 'skin'` (rozbudowany istniejący endpoint, gpt-4.1 z widzeniem – nowa funkcja Vercel odpada przy limicie 12).
+z `mode: 'skin'` (rozbudowany istniejący endpoint, gpt-5.4-mini z widzeniem – do 12.2026 gpt-4.1 – nowa funkcja Vercel odpada przy limicie 12).
 Prompt każe OPISAĆ wygląd, zabrania rozpoznań i każe ostrzec, gdy na zdjęciu widać twarz.
 
 **AI w aplikacji (etap 2, od 27.10.2026):** trzy miejsca, wszystkie przez `/api/chat.js` i `EduDocTools.streamChat`
@@ -703,7 +713,7 @@ Lista aktów, na których się opieramy (z plikami, które z nich korzystają), 
 `npm run legal:check` porównuje bieżący stan aktów ze snapshotem (nowelizacje, teksty jednolite,
 uchylenia), a `.github/workflows/legal-check.yml` robi to co poniedziałek (zmiana = czerwony przebieg
 i mail z GitHuba). Po przejrzeniu zmian i poprawieniu treści: `npm run legal:update` + commit.
-Nowy akt w treściach = dopisz go do `legal-acts.json` (i do listy plików w `usedIn`). Uwaga: w sandboxie
+Nowy akt w treściach = dopisz go do `legal-acts.json` (i do listy plików w `usedIn`). **Nowelizacja przejrzana, ale jeszcze nieobowiązująca** (7.12.2026: DU/2026/1527 „wychowanie patriotyczne” – Prawo oświatowe od 1.03.2027, KN od 1.01.2028; DU/2026/1605 – Prawo oświatowe od 1.01.2028): dopisz jej numer do snapshotu i wpis do pola `pending` aktu (`eli`, `from`, `note`). Raport pokazuje ją jako CZEKA, a od dnia `from` daje czerwony przebieg (TERMIN), dopóki treści nie zostaną poprawione i wpis usunięty – dzięki temu zmiana nie ginie po przejrzeniu. Uwaga: w sandboxie
 deweloperskim `api.sejm.gov.pl` jest zablokowany (403 z proxy) – weryfikację nowych przepisów robi
 użytkownik albo CI, nigdy „z pamięci”. Publiczna strona `przepisy-i-rodo.html`
 (lista aktów, rejestr zmian, RODO) jest generowana przez `node scripts/generate-przepisy.js`

@@ -106,23 +106,34 @@ async function handleTts(req, res) {
 export const maxDuration = 300;
 
 // Whitelist modeli - klient NIE może zażądać dowolnego (droższego) modelu.
+// Wycofania OpenAI: gpt-5 / gpt-5-mini / o3 – 11.12.2026; o4-mini – 23.10.2026; gpt-4o, gpt-4o-mini, gpt-4.1,
+// gpt-4.1-mini – 14.01.2027 (zamiennik według OpenAI: gpt-6-luna, 0,10/0,50 USD za 1M tokenów – 4× taniej niż
+// gpt-4.1-mini). Od 14.01.2027 żaden łańcuch nie może się kończyć na wyłączonym modelu, bo zapas by nie zadziałał.
 const KNOWN_MODELS = new Set([
-  'gpt-4o-mini', 'gpt-4o', 'gpt-4.1-mini', 'gpt-4.1', 'gpt-5-mini', 'gpt-5', 'o4-mini'
+  'gpt-5.4-mini', 'gpt-6.1-terra', 'gpt-6-luna'
 ]);
+// Stare nazwy z zapisanych wzorów / starszych wersji stron – mapujemy na następców, zamiast spadać na zapas.
+const RETIRED_MODELS = {
+  'gpt-5': 'gpt-6.1-terra', 'gpt-5-mini': 'gpt-5.4-mini', 'gpt-5-nano': 'gpt-6-luna', 'o3': 'gpt-6.1-terra', 'o4-mini': 'gpt-6.1-terra',
+  'gpt-4o': 'gpt-6-luna', 'gpt-4.1': 'gpt-6-luna', 'gpt-4.1-mini': 'gpt-6-luna'
+};
+// Ostatni zapas każdego łańcucha – najtańszy żywy model (wcześniej gpt-4o-mini).
+const LAST_RESORT = 'gpt-6-luna';
 
 // Zwraca listę modeli do wypróbowania po kolei (przy błędzie modelu lub przeciążeniu - następny).
 // "strong" = dokumenty urzędowe (IPET, WOPFU, opinie): gpt-6.1-sol pisał je najrzetelniej w testach
-// z 6.10.2026 (8/8 elementów § 6, poprawne formy pomocy pp), ale pisze wolno (~20 słów/s) – dostają go
-// tylko narzędzia ze strumieniem (tekst widać po 2–3 s). "strong" bez strumienia → gpt-5.4-mini
-// (lepszy od dawnego gpt-4.1, a podobnie szybki). "balanced" = dłuższe materiały robocze.
-// Prośby o stary gpt-4o-mini (23 wywołania w narzędziach) dostają domyślny, lepszy łańcuch.
+// 6.10.2026 (~0,30 zł za pełny IPET), ale generuje wolno (~100 s), więc dostają go
+// tylko narzędzia ze strumieniem (tekst widać po 2–3 s). "strong" bez strumienia → gpt-5.4-mini,
+// zapas gpt-6.1-terra (dawniej gpt-4.1). "balanced" = dłuższe materiały robocze.
+// Prośby o stary gpt-4o-mini (narzędzia wciąż go wysyłają) i brak modelu → domyślny łańcuch gpt-6-luna → gpt-5.4-mini.
 function resolveModelChain(model, stream) {
   if (model === 'strong') return stream
-    ? ['gpt-6.1-sol', 'gpt-5.4-mini', 'gpt-4.1', 'gpt-4o-mini']
-    : ['gpt-5.4-mini', 'gpt-4.1', 'gpt-4o-mini'];
-  if (model === 'balanced') return ['gpt-5.4-mini', 'gpt-4.1-mini', 'gpt-4o-mini'];
-  if (model !== 'gpt-4o-mini' && typeof model === 'string' && KNOWN_MODELS.has(model)) return [model, 'gpt-4o-mini'];
-  return ['gpt-4.1-mini', 'gpt-4o-mini']; // domyślny - lepszy niz stary gpt-4o-mini
+    ? ['gpt-6.1-sol', 'gpt-5.4-mini', 'gpt-6.1-terra', LAST_RESORT]
+    : ['gpt-5.4-mini', 'gpt-6.1-terra', LAST_RESORT];
+  if (model === 'balanced') return ['gpt-5.4-mini', 'gpt-6.1-terra', LAST_RESORT];
+  if (typeof model === 'string' && RETIRED_MODELS[model]) model = RETIRED_MODELS[model];
+  if (model !== LAST_RESORT && typeof model === 'string' && KNOWN_MODELS.has(model)) return [model, LAST_RESORT];
+  return [LAST_RESORT, 'gpt-5.4-mini']; // domyślny: gpt-4.1-mini / gpt-4o-mini wyłączane 14.01.2027
 }
 
 // Modele rozumujące (gpt-5*, gpt-6*, o*) przyjmują tylko domyślne temperature=1. Wysyłanie 0.5 kończyło

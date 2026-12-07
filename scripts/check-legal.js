@@ -58,8 +58,19 @@ function diff(oldSnap, cur) {
 (async () => {
   const data = JSON.parse(fs.readFileSync(FILE, 'utf8'));
   const lines = [];
-  let changed = 0, failed = 0;
+  let changed = 0, failed = 0, due = 0;
+  const today = new Date().toISOString().slice(0, 10);
   for (const act of data.acts) {
+    // Nowelizacje już przejrzane, ale jeszcze nieobowiązujące (pole "pending"): przypomnienie w raporcie,
+    // a od dnia wejścia w życie czerwony przebieg, dopóki treści nie zostaną poprawione i wpis usunięty.
+    for (const p of act.pending || []) {
+      if (p.from <= today) {
+        due++;
+        lines.push(`TERMIN  ${act.eli}  ${act.short}: ${p.eli} obowiązuje od ${p.from} – popraw treści i usuń wpis z "pending"\n        ${p.note}\n        Do sprawdzenia: ${act.usedIn.join(', ')}`);
+      } else {
+        lines.push(`CZEKA   ${act.eli}  ${act.short}: ${p.eli} wejdzie w życie ${p.from}`);
+      }
+    }
     try {
       const json = await fetchAct(act.eli);
       const cur = snapshotOf(json);
@@ -87,12 +98,12 @@ function diff(oldSnap, cur) {
   }
   const header = update
     ? `[Przepisy] Zapisano snapshot ${data.acts.length - failed}/${data.acts.length} aktów (data weryfikacji: ${data.checked}).`
-    : `[Przepisy] Ostatnia ręczna weryfikacja: ${data.checked}. Zmian: ${changed}, błędów pobrania: ${failed}, aktów: ${data.acts.length}.`;
+    : `[Przepisy] Ostatnia ręczna weryfikacja: ${data.checked}. Zmian: ${changed}, nowelizacji do wdrożenia: ${due}, błędów pobrania: ${failed}, aktów: ${data.acts.length}.`;
   const report = [header, ...lines].join('\n');
   console.log(report);
   if (process.env.GITHUB_STEP_SUMMARY) {
     fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, '```\n' + report + '\n```\n');
   }
   // Zmiana w przepisach = czerwony przebieg i mail. Same błędy sieci nie alarmują (API bywa chwilowo niedostępne).
-  process.exit(!update && changed > 0 ? 1 : 0);
+  process.exit(!update && (changed > 0 || due > 0) ? 1 : 0);
 })();
