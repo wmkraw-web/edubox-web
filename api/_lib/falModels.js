@@ -123,7 +123,7 @@ function falModel(kind, body) {
 // Trzymane jako DANE, nie tylko w komentarzu, żeby skrypt mógł sprawdzić, kiedy ostatnio
 // ktoś na to patrzył, i przypomnieć mailem. Po przeglądzie: popraw ceny i przesuń reviewedAt.
 const REVIEW = {
-  reviewedAt: '2026-10-07',
+  reviewedAt: '2026-12-07',
   // Co ile dni przypominać. Nowe modele graficzne pojawiają się co kilka tygodni – kwartał
   // to rozsądny rytm, żeby nie przegapić wyraźnie lepszego lub tańszego.
   maxAgeDays: 90,
@@ -147,6 +147,17 @@ const REVIEW = {
       slug: 'fal-ai/flux-2/dev/turbo',
       why: '~0,008 USD / obraz i 1024x1024 w ~6,6 s – tańszy zapas zamiast FLUX.2 pro (napisy i anatomia do sprawdzenia)',
       replaces: 'flux2'
+    },
+    {
+      slug: 'openai/gpt-image-2.6/sunburst/text-to-image',
+      why: 'Następca GPT Image 2.5 (11.2026), ta sama cena za tokeny co 2.5; jest też /edit. 2.5 nie ma daty wycofania '
+        + '(przegląd 7.12.2026) – przejść dopiero po teście na żywo (polskie napisy, seria z Adą).',
+      replaces: 'gpt'
+    },
+    {
+      slug: 'openai/gpt-image-2.6/flare/text-to-image',
+      why: 'Szybka odmiana 2.6 (od ~6 s przy quality low) – kandydat do Kreatora Ikon i pinów, gdzie liczy się czas.',
+      replaces: 'gpt (Kreator Ikon)'
     }
   ],
   // Czego NIE wolno zapomnieć przy ocenie kandydata.
