@@ -108,10 +108,10 @@ export const maxDuration = 300;
 // Whitelist modeli - klient NIE może zażądać dowolnego (droższego) modelu.
 // gpt-5 i gpt-5-mini OpenAI wycofuje 11.12.2026 – zamiast nich gpt-6.1-terra i gpt-5.4-mini (tańsze od gpt-6.1-sol).
 const KNOWN_MODELS = new Set([
-  'gpt-4o-mini', 'gpt-4o', 'gpt-4.1-mini', 'gpt-4.1', 'gpt-5.4-mini', 'gpt-6.1-terra', 'gpt-6-luna', 'o4-mini'
+  'gpt-4o-mini', 'gpt-4o', 'gpt-4.1-mini', 'gpt-4.1', 'gpt-5.4-mini', 'gpt-6.1-terra', 'gpt-6-luna'
 ]);
 // Stare nazwy z zapisanych wzorów / starszych wersji stron – mapujemy na następców, zamiast spadać na gpt-4o-mini.
-const RETIRED_MODELS = { 'gpt-5': 'gpt-6.1-terra', 'gpt-5-mini': 'gpt-5.4-mini', 'gpt-5-nano': 'gpt-6-luna' };
+const RETIRED_MODELS = { 'gpt-5': 'gpt-6.1-terra', 'gpt-5-mini': 'gpt-5.4-mini', 'gpt-5-nano': 'gpt-6-luna', 'o3': 'gpt-6.1-terra', 'o4-mini': 'gpt-6.1-terra' };
 
 // Zwraca listę modeli do wypróbowania po kolei (przy błędzie modelu lub przeciążeniu - następny).
 // "strong" = dokumenty urzędowe (IPET, WOPFU, opinie): gpt-6.1-sol pisał je najrzetelniej w testach
