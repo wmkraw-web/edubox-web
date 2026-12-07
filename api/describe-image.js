@@ -49,7 +49,10 @@ export default async function handler(req, res) {
       },
       body: JSON.stringify({
         // Opis zmiany skórnej musi być dokładniejszy niż szkic kompozycji, więc dostaje mocniejszy model z widzeniem.
-        model: SKIN ? 'gpt-4.1' : 'gpt-4o-mini',
+        // gpt-4.1 i gpt-4o-mini OpenAI wyłącza 14.01.2027 – następcy z widzeniem: gpt-5.4-mini i gpt-6-luna.
+        // To modele rozumujące: bez temperature, limit przez max_completion_tokens (liczy też rozumowanie).
+        model: SKIN ? 'gpt-5.4-mini' : 'gpt-6-luna',
+        reasoning_effort: 'low',
         messages: [
           { role: 'system', content: system },
           {
@@ -60,8 +63,7 @@ export default async function handler(req, res) {
             ]
           }
         ],
-        temperature: SKIN ? 0.2 : 0.4,
-        max_tokens: SKIN ? 500 : 300
+        max_completion_tokens: SKIN ? 2500 : 1500
       })
     });
 

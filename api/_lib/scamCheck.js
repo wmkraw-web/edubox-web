@@ -484,7 +484,9 @@ async function askAi({ text, imageDataUrl, facts, page }) {
     ? [{ type: 'text', text: parts.join('\n\n') }, { type: 'image_url', image_url: { url: imageDataUrl, detail: 'high' } }]
     : parts.join('\n\n');
 
-  const models = ['gpt-4.1-mini', 'gpt-4o-mini'];
+  // gpt-4.1-mini i gpt-4o-mini OpenAI wyłącza 14.01.2027. Następcy to modele rozumujące (z widzeniem):
+  // bez temperature, limit przez max_completion_tokens.
+  const models = ['gpt-5.4-mini', 'gpt-6-luna'];
   let lastErr = null;
   for (const model of models) {
     try {
@@ -493,9 +495,9 @@ async function askAi({ text, imageDataUrl, facts, page }) {
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${process.env.OPENAI_API_KEY}` },
         body: JSON.stringify({
           model,
-          temperature: 0.2,
+          reasoning_effort: 'low',
           response_format: { type: 'json_object' },
-          max_tokens: 1200,
+          max_completion_tokens: 4000,
           messages: [{ role: 'system', content: AI_SYSTEM }, { role: 'user', content: userContent }]
         })
       }, 40000);
