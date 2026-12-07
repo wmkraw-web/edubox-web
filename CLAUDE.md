@@ -32,14 +32,20 @@ wzorów (np. EduDialog).
   tekstowych. Body: `{ prompt, system, temperature, format: "json"|"text", model, stream, verbosity }`.
   `model` NIE trafia bezpośrednio do OpenAI — `resolveModelChain()` mapuje go
   na łańcuch modeli z automatycznym fallbackiem (przy błędzie modelu oraz 429/5xx):
-  `model: "strong"` (dokumenty urzędowe/prawne) ze strumieniem → `gpt-6.1-sol → gpt-5.4-mini → gpt-4.1 → gpt-4o-mini`
+  `model: "strong"` (dokumenty urzędowe/prawne) ze strumieniem → `gpt-6.1-sol → gpt-5.4-mini → gpt-6.1-terra → gpt-6-luna`
   (wybór z testów 6.10.2026: najrzetelniejsze IPET/WOPFU/opinie; pełny IPET ≈ 0,30 zł, ~100 s, ale pisze
-  wolno – dlatego tylko ze strumieniem); `strong` BEZ strumienia → `gpt-5.4-mini → gpt-4.1 → gpt-4o-mini`
+  wolno – dlatego tylko ze strumieniem); `strong` BEZ strumienia → `gpt-5.4-mini → gpt-6.1-terra → gpt-6-luna`
   (narzędzie przestawione na strumień automatycznie dostaje mocniejszy model);
-  `"balanced"` (dłuższe materiały robocze) → `gpt-5.4-mini → gpt-4.1-mini → gpt-4o-mini`;
-  znany model z `KNOWN_MODELS` próbuje siebie, potem `gpt-4o-mini`; nieznany/pominięty
-  oraz prośby o stary `gpt-4o-mini` → domyślnie `gpt-4.1-mini → gpt-4o-mini`. Klient nie
+  `"balanced"` (dłuższe materiały robocze) → `gpt-5.4-mini → gpt-6.1-terra → gpt-6-luna`;
+  znany model z `KNOWN_MODELS` próbuje siebie, potem `gpt-6-luna`; nieznany/pominięty
+  oraz prośby o stary `gpt-4o-mini` → domyślnie `gpt-6-luna → gpt-5.4-mini`. Wycofane nazwy
+  (`gpt-5*`, `o3`, `o4-mini`, `gpt-4o`, `gpt-4.1*`) mapuje `RETIRED_MODELS` na następców. Klient nie
   może więc zażądać dowolnego (drogiego) modelu — whitelist chroni przed nadużyciem.
+  **Wycofania modeli (przegląd 7.12.2026):** gpt-4o / gpt-4o-mini / gpt-4.1 / gpt-4.1-mini wyłączane 14.01.2027
+  (zamiennik gpt-6-luna, 0,10/0,50 USD za 1M), gpt-4o-mini-tts (głos NOVY) 6.01.2027 – zamiennik tylko przez
+  Realtime API. Lista dat: `scripts/model-deprecations.json`; `npm run modele:check` (w `npm test`) wywala test,
+  gdy w `api/` stoi model po dacie wyłączenia, i ostrzega 45 dni wcześniej. Uzupełniaj listę przy comiesięcznym
+  przeglądzie (zaplanowany przegląd w projekcie Claude – pierwszy poniedziałek miesiąca).
   Modele rozumujące (`gpt-5*`, `gpt-6*`, `o*`) NIE przyjmują `temperature` (wysyłamy
   `reasoning_effort: "low"`, a dla wersji zwięzłych `verbosity: "low"`) — bez tego cicho
   spadały na słabszy model. `stream: true` → odpowiedź `text/plain` płynie na bieżąco
@@ -419,7 +425,7 @@ bez AI**: wzrost rozmiaru między wpisami, „krwawi / nie goi się / sączy”,
 JPEG 0,82), zaszyfrowane TYM SAMYM kluczem danych i trzymane w **IndexedDB** (`eduboxZdrowieFoto`) – localStorage ma
 ok. 5 MB na całą stronę i kilka zdjęć by go zapchało. Kopia zapasowa niesie je w polu `zdjecia` (już zaszyfrowane).
 Zdjęcie wychodzi do AI **dopiero po osobnym `confirm`** i leci samo, bez reszty kartoteki, do `/api/describe-image`
-z `mode: 'skin'` (rozbudowany istniejący endpoint, gpt-4.1 z widzeniem – nowa funkcja Vercel odpada przy limicie 12).
+z `mode: 'skin'` (rozbudowany istniejący endpoint, gpt-5.4-mini z widzeniem – do 12.2026 gpt-4.1 – nowa funkcja Vercel odpada przy limicie 12).
 Prompt każe OPISAĆ wygląd, zabrania rozpoznań i każe ostrzec, gdy na zdjęciu widać twarz.
 
 **AI w aplikacji (etap 2, od 27.10.2026):** trzy miejsca, wszystkie przez `/api/chat.js` i `EduDocTools.streamChat`
