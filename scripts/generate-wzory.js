@@ -2179,6 +2179,503 @@ Opinia opisuje funkcjonowanie ucznia w szkole od [września 2025 r.] do dnia jej
   }
 });
 
+// ---------------------------------------------------------------------------------------------
+// Partia z 12.12.2026: sprawozdania i wnioski za I półrocze (szczyt zapytań w styczniu, a nowa
+// strona potrzebuje kilku tygodni na zaindeksowanie). Bez numerów przepisów – nie sprawdzaliśmy
+// ich w ISAP; o układzie sprawozdania decyduje placówka. Pomoc pp tylko liczbowo i ogólnie,
+// bez diagnoz i danych dzieci (sprawozdanie czyta cała rada pedagogiczna).
+// ---------------------------------------------------------------------------------------------
+const NOWE12 = { updated: '12 grudnia 2026', updatedIso: '2026-12-12' };
+const SPR_TOOL = (campaign, text) => ({ name: 'EduSprawozdawca', url: 'edusprawozdania.html', campaign, text });
+const SPR_FAQ_AI = ['Czy mogę napisać sprawozdanie z pomocą AI?', 'Tak, jako pomoc w redagowaniu: podaj liczby i ogólne informacje, bez imion, nazwisk i diagnoz dzieci. Przeczytaj i popraw wynik – za treść sprawozdania odpowiadasz Ty.'];
+
+PAGES.push(
+  {
+    slug: 'sprawozdanie-nauczyciela-przedszkola-przyklady.html',
+    ...NOWE12,
+    title: 'Sprawozdanie nauczyciela przedszkola za I półrocze – wzór',
+    description: 'Wzór sprawozdania z pracy wychowawczo-dydaktycznej w przedszkolu za I półrocze: układ, dwa przykłady (grupa 3–4-latków i 5–6-latków), wnioski na II półrocze i zwroty.',
+    kicker: 'Wzory i przykłady · Przedszkole · I półrocze',
+    h1: 'Sprawozdanie nauczyciela przedszkola za I półrocze – wzór i przykłady',
+    short: 'Sprawozdanie z pracy wychowawczo-dydaktycznej za I półrocze podsumowuje, co działo się w grupie od września: jak dzieci się zaadaptowały, co udało się zrealizować z podstawy programowej, jak dzieci rozwijają się w poszczególnych obszarach, jaką pomoc otrzymały, jak układała się współpraca z rodzicami i co z tego wynika na drugie półrocze. Wzór ustala przedszkole – poniżej jest uniwersalny układ, dwa przykłady i bank zwrotów.',
+    rulesTitle: 'Co zwykle zawiera sprawozdanie nauczyciela przedszkola',
+    rules: [
+      'Informacje o grupie: wiek dzieci, liczba, frekwencja i to, jak przebiegła adaptacja.',
+      'Realizację podstawy programowej i planu pracy – tematy kompleksowe, projekty, programy własne.',
+      'Rozwój dzieci w obszarach: samodzielność, relacje, mowa, myślenie matematyczne, ruch, twórczość.',
+      'W grupie najstarszej: wnioski z obserwacji i diagnozy dojrzałości szkolnej – ogólnie, bez wyników konkretnych dzieci.',
+      'Pomoc psychologiczno-pedagogiczną – formy i liczbę dzieci, bez diagnoz.',
+      'Współpracę z rodzicami i specjalistami oraz uroczystości, wycieczki i konkursy.',
+      'Wnioski do pracy w II półroczu wynikające z tego, co opisujesz wyżej.'
+    ],
+    examplesNote: 'Dane w nawiasach kwadratowych zastąp danymi swojej grupy, a punkty ułóż według wzoru obowiązującego w Twoim przedszkolu.',
+    examples: [
+      {
+        label: 'Przykład 1: grupa 3–4-latków',
+        meta: 'I półrocze · sprawozdanie nauczyciela przedszkola',
+        text: `Sprawozdanie z pracy wychowawczo-dydaktycznej w grupie [Biedronki] (3–4-latki) za I półrocze roku szkolnego [2026/2027]
+
+1. Informacje o grupie
+Grupa liczy [23] dzieci: [11] dziewczynek i [12] chłopców, w tym [15] dzieci rozpoczęło edukację przedszkolną we wrześniu. Średnia frekwencja wyniosła [74]%; najwięcej nieobecności przypadło na listopad, w okresie infekcji.
+
+2. Adaptacja
+Większość dzieci zaadaptowała się w ciągu pierwszych tygodni. [3] dzieci długo przeżywało rozstanie z rodzicem – pomogły krótsze pobyty na początku, stały rytuał pożegnania i ulubiona przytulanka z domu. Obecnie wszystkie dzieci chętnie przychodzą do przedszkola.
+
+3. Realizacja podstawy programowej
+Zrealizowano zaplanowane tematy kompleksowe, m.in. „Moje przedszkole”, „Jesień w lesie”, „Moje ciało”, „Zwierzęta przygotowują się do zimy” i „Święta tuż-tuż”. Szczególny nacisk położono na samoobsługę, zabawy ruchowe i rozwój mowy. Prowadzono codzienne zabawy paluszkowe i ćwiczenia oddechowe.
+
+4. Rozwój dzieci
+Dzieci coraz sprawniej samodzielnie jedzą, myją ręce i korzystają z toalety; zakładanie butów i kurtki wymaga jeszcze pomocy u około połowy grupy. Większość dzieci zna zasady obowiązujące w sali i stara się ich przestrzegać, choć zdarzają się spory o zabawki. Dzieci chętnie śpiewają, recytują krótkie wierszyki i uczestniczą w zabawach ruchowych. U [5] dzieci obserwuje się trudności w wymowie – zostały skierowane na badanie logopedyczne.
+
+5. Pomoc psychologiczno-pedagogiczna
+[4] dzieci korzysta z zajęć logopedycznych, [1] dziecko – z zajęć rewalidacyjnych. Na bieżąco współpracowano z logopedą i psychologiem przedszkola.
+
+6. Współpraca z rodzicami
+Odbyły się [2] zebrania z rodzicami i konsultacje indywidualne. Rodzice otrzymywali informacje o realizowanych tematach i piosenkach na tablicy w szatni. Pomagali w organizacji pasowania na przedszkolaka i spotkania świątecznego.
+
+7. Uroczystości i wydarzenia
+Pasowanie na przedszkolaka, Dzień Pluszowego Misia, andrzejki, spotkanie z Mikołajem, spotkanie świąteczne z rodzicami, teatrzyk [nazwa].
+
+8. Wnioski do pracy w II półroczu
+– Kontynuować ćwiczenia samoobsługowe, zwłaszcza ubieranie się i zapinanie.
+– Wprowadzić więcej zabaw uczących czekania na swoją kolej i dzielenia się zabawkami.
+– Codziennie prowadzić ćwiczenia artykulacyjne i oddechowe w formie zabawy.
+– Zachęcać rodziców do wspólnego czytania z dziećmi w domu.`
+      },
+      {
+        label: 'Przykład 2: grupa 5–6-latków (przed pójściem do szkoły)',
+        meta: 'I półrocze · sprawozdanie nauczyciela przedszkola',
+        text: `Sprawozdanie z pracy wychowawczo-dydaktycznej w grupie [Sowy] (5–6-latki) za I półrocze roku szkolnego [2026/2027]
+
+1. Informacje o grupie
+Grupa liczy [25] dzieci, w tym [17] sześciolatków, które we wrześniu rozpoczną naukę w szkole. Średnia frekwencja wyniosła [81]%. Grupa jest zżyta, dzieci chętnie współpracują w zespołach.
+
+2. Realizacja podstawy programowej
+Zrealizowano tematy kompleksowe zgodne z planem pracy, m.in. „Bezpieczna droga”, „Polska – mój kraj”, „Kosmos”, „Zdrowo jem, zdrowo rosnę” i „Zimowe święta”. Realizowano program własny [nazwa programu, np. „Mały badacz”] – dzieci przeprowadziły [6] prostych doświadczeń przyrodniczych. Raz w tygodniu odbywały się zajęcia z kodowania na macie.
+
+3. Rozwój dzieci i przygotowanie do szkoły
+Przeprowadzono obserwację na początku roku i zebrano wnioski do pracy z grupą. Większość dzieci prawidłowo przelicza w zakresie 10, rozpoznaje litery poznane na zajęciach i podejmuje próby czytania prostych wyrazów. Mocną stroną grupy jest wiedza o świecie i chęć zadawania pytań. Do pracy pozostaje: chwyt narzędzia pisarskiego i precyzja ruchów dłoni u [7] dzieci, koncentracja uwagi podczas dłuższych zadań oraz radzenie sobie z przegraną w grach.
+
+4. Pomoc psychologiczno-pedagogiczna
+[6] dzieci korzysta z zajęć logopedycznych, [3] – z zajęć rozwijających umiejętności społeczno-emocjonalne, [2] dzieci uczestniczy w zajęciach korekcyjno-kompensacyjnych. Rodzicom [4] dzieci zaproponowano konsultację w poradni psychologiczno-pedagogicznej.
+
+5. Współpraca z rodzicami i środowiskiem
+Odbyły się [2] zebrania, w tym spotkanie o przygotowaniu do szkoły, oraz konsultacje indywidualne. Rodzice prowadzili w grupie zajęcia o swoich zawodach ([4] spotkania). Grupa odwiedziła [bibliotekę miejską] i [szkołę podstawową nr …].
+
+6. Uroczystości, konkursy, wycieczki
+Dzień Przedszkolaka, Święto Niepodległości (wspólne śpiewanie hymnu), andrzejki, mikołajki, jasełka dla rodziców. [5] dzieci wzięło udział w konkursie plastycznym [nazwa]; [1] praca została wyróżniona.
+
+7. Wnioski do pracy w II półroczu
+– Codziennie wprowadzać ćwiczenia usprawniające dłoń i chwyt (lepienie, wycinanie, rysowanie po śladzie).
+– Wydłużać stopniowo czas pracy nad jednym zadaniem, nagradzając wytrwałość.
+– Organizować gry z zasadami i rozmawiać o emocjach po przegranej.
+– Przekazać rodzicom informację o gotowości dziecka do podjęcia nauki w szkole w terminie ustalonym w przedszkolu.`
+      }
+    ],
+    phrases: [
+      ['Grupa i adaptacja', [
+        'Większość dzieci zaadaptowała się do warunków przedszkolnych w ciągu pierwszych tygodni.',
+        'Dzieci chętnie przychodzą do przedszkola i znają rytm dnia.',
+        'Grupa jest zżyta, dzieci chętnie bawią się razem i pomagają sobie nawzajem.',
+        'Średnia frekwencja w I półroczu wyniosła [ ]%.'
+      ]],
+      ['Realizacja podstawy programowej', [
+        'Zrealizowano zaplanowane tematy kompleksowe zgodnie z miesięcznymi planami pracy.',
+        'Treści podstawy programowej realizowano głównie przez zabawę, doświadczanie i działanie.',
+        'Codziennie organizowano zabawy ruchowe w sali i na świeżym powietrzu.',
+        'Realizowano program własny [nazwa], rozwijający zainteresowania przyrodnicze dzieci.'
+      ]],
+      ['Rozwój dzieci', [
+        'Dzieci coraz sprawniej wykonują czynności samoobsługowe.',
+        'Większość dzieci zna i przestrzega zasad obowiązujących w grupie.',
+        'Dzieci chętnie wypowiadają się na forum grupy i odpowiadają na pytania.',
+        'Większość dzieci przelicza przedmioty w zakresie [ ] i porównuje liczebność zbiorów.',
+        'Do dalszej pracy pozostaje sprawność dłoni i precyzja ruchów.'
+      ]],
+      ['Pomoc psychologiczno-pedagogiczna', [
+        '[ ] dzieci korzysta z zajęć logopedycznych.',
+        'Na bieżąco współpracowano z logopedą i psychologiem przedszkola.',
+        'Rodzicom części dzieci zaproponowano konsultację w poradni psychologiczno-pedagogicznej.'
+      ]],
+      ['Współpraca z rodzicami', [
+        'Odbyły się [ ] zebrania z rodzicami oraz konsultacje indywidualne.',
+        'Rodzice aktywnie włączali się w organizację uroczystości przedszkolnych.',
+        'Rodzice na bieżąco otrzymywali informacje o realizowanych tematach i osiągnięciach dzieci.'
+      ]],
+      ['Wnioski na II półrocze', [
+        'Kontynuować ćwiczenia samoobsługowe i rozwijające samodzielność.',
+        'Wprowadzać więcej zabaw rozwijających koncentrację uwagi.',
+        'Codziennie prowadzić ćwiczenia artykulacyjne i oddechowe w formie zabawy.',
+        'Zachęcać rodziców do wspólnego czytania z dziećmi.'
+      ]]
+    ],
+    mistakes: [
+      'Lista tematów z planu bez słowa o tym, co dzieci z nich wyniosły.',
+      'Imiona dzieci przy trudnościach, wynikach diagnozy czy pomocy pp – wystarczą liczby.',
+      'Wnioski oderwane od opisu („rozwijać kreatywność”) zamiast odpowiedzi na wskazane trudności.',
+      'Język diagnostyczny o konkretnych dzieciach („dziecko ma ADHD”) – sprawozdanie czyta cała rada.',
+      'Zeszłoroczne sprawozdanie z podmienioną nazwą grupy.'
+    ],
+    faq: [
+      ['Czy jest jeden obowiązujący wzór sprawozdania w przedszkolu?', 'Nie. Zakres i formę sprawozdania ustala zwykle dyrektor przedszkola. Jeśli macie własny formularz, wypełnij jego punkty – układ z tej strony może pomóc je uzupełnić.'],
+      ['Kiedy składa się sprawozdanie za I półrocze?', 'Zwykle na posiedzenie rady pedagogicznej podsumowujące pierwsze półrocze, czyli w styczniu lub na początku lutego. Termin podaje dyrekcja.'],
+      ['Czy w sprawozdaniu podawać wyniki diagnozy dojrzałości szkolnej?', 'Tylko ogólnie, dla całej grupy: co jest mocną stroną dzieci, nad czym trzeba popracować. Wyniki konkretnych dzieci przekazuje się rodzicom, a nie w sprawozdaniu dla rady.'],
+      SPR_FAQ_AI
+    ],
+    extraLink: { url: 'wnioski-do-dalszej-pracy-przyklady.html', text: 'Zobacz też: gotowe wnioski do pracy w II półroczu →' },
+    tool: SPR_TOOL('sprawozdanie-przedszkole', 'Wybierz „Przedszkole”, wklej nagłówki wymagane w Twojej placówce (jeśli są) i dopisz krótkie notatki – liczby, tematy, wydarzenia, bez imion dzieci. AI ułoży z tego sprawozdanie półroczne, które poprawisz na kartce i pobierzesz do Worda. Za darmo, bez rejestracji.')
+  },
+  {
+    slug: 'sprawozdanie-pedagoga-szkolnego-przyklady.html',
+    ...NOWE12,
+    title: 'Sprawozdanie pedagoga szkolnego za I półrocze – wzór',
+    description: 'Wzór sprawozdania z pracy pedagoga (także psychologa i pedagoga specjalnego) za I półrocze: układ, dwa przykłady – szkoła podstawowa i przedszkole – oraz wnioski i zwroty.',
+    kicker: 'Wzory i przykłady · Specjaliści · I półrocze',
+    h1: 'Sprawozdanie z pracy pedagoga szkolnego za I półrocze – wzór i przykłady',
+    short: 'Sprawozdanie pedagoga za I półrocze pokazuje radzie pedagogicznej, jak wyglądała pomoc psychologiczno-pedagogiczna w szkole: ile uczniów objęto wsparciem i w jakich formach, jakie działania profilaktyczne przeprowadzono, jak układała się współpraca z wychowawcami, rodzicami, poradnią i innymi instytucjami oraz co z tego wynika na drugie półrocze. Ten sam układ sprawdzi się u psychologa i pedagoga specjalnego. Pisz liczbami i ogólnie – bez nazwisk i diagnoz.',
+    rulesTitle: 'Co zwykle zawiera sprawozdanie pedagoga',
+    rules: [
+      'Diagnozę potrzeb – co pokazały obserwacje, ankiety i rozmowy z wychowawcami na początku roku.',
+      'Pomoc psychologiczno-pedagogiczną w liczbach: formy zajęć, liczba uczniów, liczba konsultacji.',
+      'Działania profilaktyczne i wychowawcze: zajęcia w klasach, programy, akcje szkolne.',
+      'Interwencje w sytuacjach kryzysowych – ogólnie, bez szczegółów pozwalających rozpoznać ucznia.',
+      'Współpracę z wychowawcami, rodzicami, poradnią i instytucjami (np. MOPS, policja, sąd rodzinny).',
+      'Pracę w zespołach i własny rozwój zawodowy (szkolenia, sieci współpracy).',
+      'Wnioski i plan działań na II półrocze.'
+    ],
+    examplesNote: 'Liczby w nawiasach kwadratowych zastąp danymi swojej placówki. Nazwy programów i instytucji wpisz tylko wtedy, gdy rzeczywiście z nich korzystaliście.',
+    examples: [
+      {
+        label: 'Przykład 1: pedagog w szkole podstawowej',
+        meta: 'I półrocze · sprawozdanie pedagoga szkolnego',
+        text: `Sprawozdanie z pracy pedagoga szkolnego za I półrocze roku szkolnego [2026/2027]
+
+1. Rozpoznanie potrzeb
+Na początku roku przeprowadzono rozmowy z wychowawcami wszystkich klas, przeanalizowano opinie i orzeczenia poradni oraz ankietę dotyczącą samopoczucia uczniów w klasach [4–8]. Najczęściej wskazywane potrzeby: trudności w relacjach rówieśniczych, nadmierne korzystanie z telefonów i sieci, obniżony nastrój i trudności z motywacją do nauki.
+
+2. Pomoc psychologiczno-pedagogiczna
+– W szkole uczy się [48] uczniów z opiniami poradni i [9] uczniów z orzeczeniami o potrzebie kształcenia specjalnego.
+– Zajęcia rozwijające kompetencje emocjonalno-społeczne: [3] grupy, łącznie [21] uczniów.
+– Konsultacje indywidualne z uczniami: [86], z rodzicami: [54], z nauczycielami: [62].
+– Udział w opracowaniu i ocenie [9] IPET oraz w spotkaniach zespołów.
+
+3. Profilaktyka i wychowanie
+Przeprowadzono zajęcia w klasach o bezpieczeństwie w sieci i cyberprzemocy ([14] godzin), o emocjach i radzeniu sobie ze stresem ([10] godzin) oraz warsztaty integracyjne w klasach [4]. Zorganizowano Dzień Życzliwości i szkolną akcję [nazwa]. Współorganizowano spotkanie uczniów klas [7–8] z [dzielnicowym].
+
+4. Sytuacje kryzysowe
+Podjęto [5] interwencji w sytuacjach przemocy rówieśniczej i [2] w sytuacjach zagrażających zdrowiu uczniów – zgodnie z procedurami szkoły i standardami ochrony małoletnich. W [1] przypadku wszczęto procedurę „Niebieskie Karty”.
+
+5. Współpraca
+Współpracowano z poradnią psychologiczno-pedagogiczną, ośrodkiem pomocy społecznej, kuratorami sądowymi i policją. Przygotowano [6] opinii o uczniach na prośbę instytucji. Prowadzono stały kontakt z wychowawcami w sprawie frekwencji – [7] uczniów objęto szczególnym monitorowaniem nieobecności.
+
+6. Rozwój zawodowy
+Udział w szkoleniu [temat] i w sieci współpracy pedagogów szkolnych [organizator].
+
+7. Wnioski i plan na II półrocze
+– Kontynuować zajęcia rozwijające kompetencje emocjonalno-społeczne; utworzyć dodatkową grupę dla klas [6–7].
+– Przeprowadzić warsztaty dla rodziców o higienie cyfrowej dzieci.
+– Wzmocnić współpracę z wychowawcami w szybkim reagowaniu na nieobecności.
+– Zaktualizować wspólnie z zespołem diagnozę czynników chroniących i czynników ryzyka.`
+      },
+      {
+        label: 'Przykład 2: pedagog specjalny w przedszkolu',
+        meta: 'I półrocze · sprawozdanie specjalisty',
+        text: `Sprawozdanie z pracy pedagoga specjalnego za I półrocze roku szkolnego [2026/2027]
+
+1. Rozpoznanie potrzeb
+We wrześniu i październiku przeprowadzono obserwacje dzieci we wszystkich grupach we współpracy z nauczycielami. Na tej podstawie wskazano dzieci wymagające wsparcia w rozwoju mowy, koncentracji uwagi, sprawności ruchowej i funkcjonowaniu społecznym.
+
+2. Pomoc psychologiczno-pedagogiczna
+– W przedszkolu jest [6] dzieci z orzeczeniami o potrzebie kształcenia specjalnego i [3] dzieci z opiniami o potrzebie wczesnego wspomagania rozwoju.
+– Zajęcia rewalidacyjne prowadzone z [4] dzieci zgodnie z zaleceniami orzeczeń.
+– Zajęcia korekcyjno-kompensacyjne: [2] grupy, łącznie [9] dzieci.
+– Udział w opracowaniu [6] IPET i [6] WOPFU.
+
+3. Wsparcie nauczycieli i rodziców
+Prowadzono konsultacje z nauczycielami ([38]) dotyczące dostosowań i organizacji pracy w grupie, przygotowano pomoce wizualne (plany dnia, karty „najpierw–potem”). Odbyło się [31] konsultacji z rodzicami; rodzicom [5] dzieci zaproponowano diagnozę w poradni.
+
+4. Współpraca z instytucjami
+Współpracowano z poradnią psychologiczno-pedagogiczną i z zespołem wczesnego wspomagania rozwoju.
+
+5. Wnioski i plan na II półrocze
+– Wprowadzić we wszystkich grupach stały, ilustrowany plan dnia.
+– Zorganizować spotkanie dla rodziców o wspieraniu samodzielności dziecka w domu.
+– Kontynuować zajęcia korekcyjno-kompensacyjne; po marcowej ocenie efektywności zmodyfikować skład grup.`
+      }
+    ],
+    phrases: [
+      ['Rozpoznanie potrzeb', [
+        'Na początku roku przeprowadzono rozmowy z wychowawcami i analizę dokumentacji uczniów.',
+        'Najczęściej wskazywane potrzeby dotyczyły relacji rówieśniczych i radzenia sobie z emocjami.',
+        'Wyniki ankiety posłużyły do zaplanowania działań profilaktycznych w klasach.'
+      ]],
+      ['Pomoc psychologiczno-pedagogiczna', [
+        'Pomocą psychologiczno-pedagogiczną objęto [ ] uczniów.',
+        'Przeprowadzono [ ] konsultacji z uczniami, [ ] z rodzicami i [ ] z nauczycielami.',
+        'Uczestniczono w pracach zespołów opracowujących IPET.',
+        'Na bieżąco monitorowano realizację zaleceń z opinii i orzeczeń poradni.'
+      ]],
+      ['Profilaktyka', [
+        'Przeprowadzono zajęcia profilaktyczne w klasach [ ] dotyczące bezpieczeństwa w sieci.',
+        'Zorganizowano warsztaty integracyjne dla klas rozpoczynających nowy etap edukacji.',
+        'Działania profilaktyczne realizowano zgodnie z programem wychowawczo-profilaktycznym szkoły.'
+      ]],
+      ['Współpraca', [
+        'Współpracowano z poradnią psychologiczno-pedagogiczną oraz ośrodkiem pomocy społecznej.',
+        'Przygotowano [ ] opinii o uczniach na prośbę instytucji.',
+        'Prowadzono stały kontakt z wychowawcami w sprawie frekwencji i zachowania uczniów.'
+      ]],
+      ['Wnioski', [
+        'Kontynuować zajęcia rozwijające kompetencje emocjonalno-społeczne.',
+        'Zorganizować spotkanie dla rodziców na temat [ ].',
+        'Wzmocnić współpracę z wychowawcami w szybkim reagowaniu na trudności uczniów.'
+      ]]
+    ],
+    mistakes: [
+      'Opisy przypadków, z których da się rozpoznać ucznia („uczeń klasy 5b, którego rodzice się rozwodzą…”).',
+      'Lista zadań z przepisów zamiast tego, co faktycznie zrobiono w tym półroczu.',
+      'Same liczby bez wniosków – rada potrzebuje wiedzieć, co z nich wynika.',
+      'Szczegóły interwencji i procedur w dokumencie, który czytają wszyscy nauczyciele.',
+      'Wnioski, których pedagog nie może zrealizować sam (np. „zmniejszyć liczebność klas”), bez wskazania, kto ma działać.'
+    ],
+    faq: [
+      ['Czy sprawozdanie pedagoga ma obowiązujący wzór?', 'Nie ma jednego wzoru. Zakres sprawozdania ustala zwykle dyrektor, często w oparciu o plan pracy pedagoga i program wychowawczo-profilaktyczny szkoły. Najprościej ułożyć je według punktów własnego planu pracy.'],
+      ['Czy w sprawozdaniu można opisywać konkretne interwencje?', 'Tylko ogólnie i liczbowo: rodzaj sytuacji i podjęte kroki, bez szczegółów pozwalających rozpoznać ucznia lub rodzinę. Pełna dokumentacja interwencji zostaje w dokumentacji pedagoga.'],
+      ['Czy ten wzór pasuje do sprawozdania psychologa lub pedagoga specjalnego?', 'Tak. Układ jest ten sam – zmieniają się formy zajęć i akcenty. Pedagog specjalny opisze więcej wsparcia nauczycieli w dostosowaniach i pracę zespołów IPET, psycholog – konsultacje, diagnozę i wsparcie w kryzysie.'],
+      SPR_FAQ_AI
+    ],
+    extraLink: { url: 'sprawozdanie-logopedy-przyklady.html', text: 'Zobacz też: sprawozdanie logopedy za I półrocze →' },
+    tool: SPR_TOOL('sprawozdanie-pedagoga', 'Wklej punkty swojego planu pracy albo wzór sprawozdania obowiązujący w szkole i dopisz krótkie notatki z liczbami – bez nazwisk i opisów przypadków. AI ułoży z tego czytelne sprawozdanie, które poprawisz na kartce i pobierzesz do Worda. Za darmo, bez rejestracji.')
+  },
+  {
+    slug: 'sprawozdanie-logopedy-przyklady.html',
+    ...NOWE12,
+    title: 'Sprawozdanie logopedy za I półrocze – wzór i przykłady',
+    description: 'Wzór sprawozdania z pracy logopedy w przedszkolu i szkole za I półrocze: badania przesiewowe, terapia w liczbach, efekty, współpraca z rodzicami, wnioski i zwroty.',
+    kicker: 'Wzory i przykłady · Specjaliści · I półrocze',
+    h1: 'Sprawozdanie logopedy za I półrocze – wzór i przykłady',
+    short: 'Sprawozdanie logopedy za I półrocze zbiera w jednym miejscu to, co działo się w gabinecie i poza nim: wyniki badań przesiewowych, liczbę dzieci objętych terapią, najczęstsze rodzaje zaburzeń mowy (zbiorczo), efekty pracy, współpracę z rodzicami i nauczycielami oraz plan na drugie półrocze. Podajesz liczby i tendencje – nigdy nazwiska przy diagnozach.',
+    rulesTitle: 'Co zwykle zawiera sprawozdanie logopedy',
+    rules: [
+      'Badania przesiewowe: ile dzieci przebadano, u ilu stwierdzono potrzebę terapii.',
+      'Terapię w liczbach: liczba dzieci, liczba grup lub zajęć w tygodniu, lista oczekujących.',
+      'Rodzaje zaburzeń zbiorczo (np. „najczęściej seplenienie i rotacyzm”), bez danych konkretnych dzieci.',
+      'Efekty: ilu dzieciom zakończono terapię, u ilu widać postęp, co utrudniało pracę (np. frekwencja).',
+      'Współpracę z rodzicami (zeszyty, konsultacje, ćwiczenia domowe) i nauczycielami.',
+      'Działania profilaktyczne: zajęcia w grupach, porady dla rodziców, akcje.',
+      'Wnioski i plan na II półrocze.'
+    ],
+    examplesNote: 'Liczby w nawiasach kwadratowych zastąp swoimi danymi. Rodzaje zaburzeń podawaj zbiorczo, dla całej grupy dzieci objętych terapią.',
+    examples: [
+      {
+        label: 'Przykład 1: logopeda w przedszkolu',
+        meta: 'I półrocze · sprawozdanie logopedy',
+        text: `Sprawozdanie z pracy logopedy za I półrocze roku szkolnego [2026/2027]
+
+1. Badania przesiewowe
+We wrześniu i październiku przeprowadzono przesiewowe badanie mowy [118] dzieci ze wszystkich grup. Potrzebę terapii logopedycznej stwierdzono u [41] dzieci, u [12] kolejnych zalecono obserwację i ponowne badanie w II półroczu.
+
+2. Terapia logopedyczna
+Terapią objęto [32] dzieci (zajęcia indywidualne lub w parach, [1–2] razy w tygodniu). [9] dzieci czeka na miejsce – w pierwszej kolejności przyjmowane są dzieci najstarsze. Najczęstsze zaburzenia to seplenienie, nieprawidłowa realizacja głoski r oraz opóźniony rozwój mowy u dzieci najmłodszych. U wielu dzieci pracowano także nad prawidłowym oddychaniem i połykaniem.
+
+3. Efekty
+Terapię zakończono u [6] dzieci. U [19] dzieci widoczny jest wyraźny postęp – prawidłowo wywołane głoski są utrwalane w wyrazach i zdaniach. Postęp utrudniały częste nieobecności w okresie jesiennym i nieregularne wykonywanie ćwiczeń w domu.
+
+4. Współpraca z rodzicami i nauczycielami
+Każde dziecko ma zeszyt z ćwiczeniami do domu. Przeprowadzono [27] konsultacji z rodzicami i przygotowano w szatni gazetkę „Ćwiczymy buzię i język”. Nauczycielom przekazano propozycje zabaw oddechowych i artykulacyjnych do codziennej pracy w grupie. Rodzicom [5] dzieci zaproponowano konsultację laryngologiczną lub ortodontyczną.
+
+5. Profilaktyka
+W grupach najmłodszych przeprowadzono [8] zajęć logopedycznych w formie zabawy. Zorganizowano Dzień Logopedy z konkursem rymowanek.
+
+6. Wnioski i plan na II półrocze
+– Ponownie zbadać dzieci objęte obserwacją i uzupełnić grupy terapeutyczne.
+– Zorganizować spotkanie dla rodziców o tym, jak ćwiczyć w domu w 5 minut dziennie.
+– Kontynuować współpracę z nauczycielami w codziennych ćwiczeniach w grupach.`
+      },
+      {
+        label: 'Przykład 2: logopeda w szkole podstawowej',
+        meta: 'I półrocze · sprawozdanie logopedy',
+        text: `Sprawozdanie z pracy logopedy szkolnego za I półrocze roku szkolnego [2026/2027]
+
+1. Badania przesiewowe
+Przebadano [64] uczniów klas [1] oraz uczniów nowo przyjętych do szkoły. Potrzebę terapii stwierdzono u [17] uczniów.
+
+2. Terapia logopedyczna
+Zajęciami objęto [24] uczniów, w tym [5] uczniów z orzeczeniami o potrzebie kształcenia specjalnego (zajęcia zgodnie z zaleceniami). Zajęcia odbywały się indywidualnie lub w grupach [2–3]-osobowych. Najczęstsze trudności: wady wymowy, trudności w różnicowaniu głosek podobnych, które przekładają się na błędy w pisaniu, oraz ubogie słownictwo.
+
+3. Efekty
+Terapię zakończono u [4] uczniów. U większości pozostałych widoczny jest postęp w poprawnej wymowie i w czytaniu na głos. U [3] uczniów brak postępów – zaproponowano rodzicom pogłębioną diagnozę w poradni.
+
+4. Współpraca
+Współpracowano z wychowawcami klas [1–3] w zakresie ćwiczeń słuchu fonemowego podczas zajęć oraz z pedagogiem specjalnym. Odbyło się [19] konsultacji z rodzicami.
+
+5. Wnioski i plan na II półrocze
+– Kontynuować terapię; włączyć ćwiczenia słuchu fonemowego wspierające naukę pisania.
+– Przekazać wychowawcom klas 1 zestaw krótkich ćwiczeń do wykorzystania na zajęciach.
+– Zaprosić rodziców uczniów nieregularnie uczęszczających na zajęcia na rozmowę.`
+      }
+    ],
+    phrases: [
+      ['Badania przesiewowe', [
+        'Przeprowadzono przesiewowe badanie mowy [ ] dzieci.',
+        'Potrzebę terapii logopedycznej stwierdzono u [ ] dzieci.',
+        'U [ ] dzieci zalecono obserwację i ponowne badanie w II półroczu.'
+      ]],
+      ['Terapia', [
+        'Terapią logopedyczną objęto [ ] dzieci.',
+        'Zajęcia prowadzono indywidualnie lub w małych grupach, [ ] razy w tygodniu.',
+        'Najczęstsze zaburzenia to seplenienie i nieprawidłowa realizacja głoski r.',
+        'Pracowano także nad prawidłowym oddychaniem, połykaniem i słuchem fonemowym.'
+      ]],
+      ['Efekty', [
+        'Terapię zakończono u [ ] dzieci.',
+        'U większości dzieci widoczny jest postęp w utrwalaniu prawidłowej wymowy.',
+        'Postęp utrudniała nieregularna frekwencja na zajęciach.'
+      ]],
+      ['Współpraca z rodzicami', [
+        'Każde dziecko ma zeszyt z ćwiczeniami do wykonywania w domu.',
+        'Przeprowadzono [ ] konsultacji z rodzicami.',
+        'Rodzicom części dzieci zaproponowano konsultację u specjalisty (np. laryngologa, ortodonty).'
+      ]],
+      ['Wnioski', [
+        'Kontynuować terapię z dziećmi, które nie zakończyły jej w I półroczu.',
+        'Zachęcać rodziców do codziennych, krótkich ćwiczeń w domu.',
+        'Kontynuować współpracę z nauczycielami w zakresie ćwiczeń w grupach i klasach.'
+      ]]
+    ],
+    mistakes: [
+      'Lista dzieci z rozpoznaniami – sprawozdanie czyta cała rada, wystarczą liczby i tendencje.',
+      'Opis technik terapii zamiast efektów i wniosków.',
+      'Brak informacji o liście oczekujących – to ważna wskazówka dla dyrektora.',
+      'Wnioski bez związku z tym, co utrudniało pracę (np. frekwencja, brak ćwiczeń w domu).'
+    ],
+    faq: [
+      ['Czy logopeda musi pisać sprawozdanie za I półrocze?', 'O tym, czy i w jakiej formie specjaliści składają sprawozdania półroczne, decyduje dyrektor placówki. W wielu szkołach i przedszkolach jest to stała praktyka przed radą podsumowującą półrocze.'],
+      ['Czy w sprawozdaniu wymieniać dzieci z wadami wymowy?', 'Nie. Podaj liczby i najczęstsze rodzaje zaburzeń zbiorczo. Informacje o konkretnym dziecku zostają w dokumentacji logopedy i w rozmowie z jego rodzicami.'],
+      ['Jak opisać efekty terapii, skoro trwa ona dłużej niż półrocze?', 'Podaj, ilu dzieciom terapię zakończono, u ilu widać postęp i na jakim etapie (wywołanie, utrwalanie głoski) jest większość, a także co utrudniało pracę.'],
+      SPR_FAQ_AI
+    ],
+    extraLink: { url: 'sprawozdanie-pedagoga-szkolnego-przyklady.html', text: 'Zobacz też: sprawozdanie pedagoga i psychologa za I półrocze →' },
+    tool: SPR_TOOL('sprawozdanie-logopedy', 'Wklej punkty wymagane w Twojej placówce i dopisz krótkie notatki: liczba przebadanych dzieci, liczba w terapii, zakończone terapie, współpraca – bez imion i diagnoz. AI ułoży z tego sprawozdanie do poprawienia na kartce i pobrania do Worda. Za darmo, bez rejestracji.')
+  },
+  {
+    slug: 'wnioski-do-dalszej-pracy-przyklady.html',
+    ...NOWE12,
+    title: 'Wnioski do dalszej pracy na II półrocze – przykłady',
+    description: 'Gotowe wnioski do dalszej pracy na II półrocze dla wychowawcy, nauczyciela przedmiotu, przedszkola i specjalistów – plus wzór: problem z I półrocza → konkretne działanie.',
+    kicker: 'Wzory i przykłady · I półrocze',
+    h1: 'Wnioski do dalszej pracy na II półrocze – przykłady dla szkoły i przedszkola',
+    short: 'Wnioski do dalszej pracy zamykają każde sprawozdanie półroczne i są czytane najuważniej – na ich podstawie rada pedagogiczna planuje drugie półrocze. Dobry wniosek wynika z czegoś, co opisujesz wyżej (problemu albo sukcesu), i mówi, co konkretnie zrobisz. Poniżej jest prosty wzór budowania wniosku, przykłady pogrupowane według roli i błędy, których łatwo uniknąć.',
+    rulesTitle: 'Jak napisać dobry wniosek do dalszej pracy',
+    rules: [
+      'Każdy wniosek wynika z czegoś, co opisujesz w sprawozdaniu: trudności, wyniku, obserwacji.',
+      'Zaczynaj od czasownika: kontynuować, wprowadzić, zorganizować, monitorować, zachęcać.',
+      'Pisz, co zrobisz, a nie co „powinno się poprawić” – „zorganizować warsztaty”, a nie „poprawić relacje”.',
+      'Jeśli się da, dodaj termin albo częstotliwość („raz w tygodniu”, „do końca marca”).',
+      'Wystarczą 3–5 wniosków. Lepiej mniej i do wykonania niż dziesięć ogólników.',
+      'Wnioski dotyczące innych osób (dyrektora, rodziców) formułuj jako propozycje.'
+    ],
+    examplesNote: 'Wzór: co zaobserwowano w I półroczu → co robimy w II półroczu. Przykłady możesz kopiować i dopasować do swoich danych.',
+    examples: [
+      {
+        label: 'Przykład 1: wychowawca klasy 1–3',
+        meta: 'problem → wniosek',
+        text: `Obserwacja: [5] uczniów czyta wolno i z trudem rozumie przeczytany tekst.
+Wniosek: Prowadzić codzienne 10-minutowe ćwiczenia w czytaniu ze zrozumieniem; z uczniami z trudnościami pracować w małej grupie raz w tygodniu, a rodzicom przekazać propozycje ćwiczeń do domu.
+
+Obserwacja: Na przerwach często dochodzi do sporów o zasady zabaw.
+Wniosek: Ustalić z uczniami kodeks przerwy i raz w tygodniu prowadzić zajęcia z rozwiązywania konfliktów (krąg, scenki).
+
+Obserwacja: Niska frekwencja rodziców na zebraniach.
+Wniosek: Zaproponować rodzicom krótkie konsultacje w dogodnych godzinach i informować o postępach dzieci na bieżąco przez dziennik.`
+      },
+      {
+        label: 'Przykład 2: wychowawca klasy 4–8',
+        meta: 'problem → wniosek',
+        text: `Obserwacja: Frekwencja w klasie spadła do [89]%, u [3] uczniów są liczne nieusprawiedliwione nieobecności.
+Wniosek: Co tydzień analizować frekwencję, kontaktować się z rodzicami po trzecim dniu nieusprawiedliwionej nieobecności i współpracować z pedagogiem szkolnym.
+
+Obserwacja: [4] uczniów ma ocenę niedostateczną z [matematyki].
+Wniosek: Zachęcić uczniów do udziału w zajęciach wyrównawczych i ustalić z nauczycielem przedmiotu i rodzicami sposób uzupełnienia braków do [końca marca].
+
+Obserwacja: Uczniowie zgłaszają nieprzyjemne komentarze w klasowej grupie w komunikatorze.
+Wniosek: Przeprowadzić godzinę wychowawczą o kulturze w sieci i reagowaniu na cyberprzemoc; poinformować rodziców na zebraniu.`
+      },
+      {
+        label: 'Przykład 3: przedszkole',
+        meta: 'problem → wniosek',
+        text: `Obserwacja: Około połowy dzieci potrzebuje pomocy przy ubieraniu się.
+Wniosek: Codziennie przed wyjściem na dwór ćwiczyć samodzielne ubieranie się, z czasem na spokojne próby; poprosić rodziców o ćwiczenie zapinania w domu.
+
+Obserwacja: Dzieci mają trudność z czekaniem na swoją kolej.
+Wniosek: Wprowadzić gry z zasadami i rytuał „mówi ten, kto trzyma maskotkę” podczas zajęć w kręgu.
+
+Obserwacja: U części sześciolatków nieprawidłowy chwyt kredki.
+Wniosek: Codziennie prowadzić ćwiczenia sprawności dłoni (lepienie, wydzieranie, rysowanie po śladzie) i pokazać rodzicom, jak wspierać prawidłowy chwyt.`
+      }
+    ],
+    phrases: [
+      ['Wychowawca – nauka i frekwencja', [
+        'Systematycznie monitorować frekwencję i szybko reagować na nieusprawiedliwione nieobecności.',
+        'Motywować uczniów z trudnościami do udziału w zajęciach wyrównawczych.',
+        'Kontynuować ćwiczenia w czytaniu ze zrozumieniem.',
+        'Docenić postępy uczniów na forum klasy i w kontakcie z rodzicami.',
+        'Zachęcać uczniów osiągających wysokie wyniki do udziału w konkursach.'
+      ]],
+      ['Wychowawca – zachowanie i relacje', [
+        'Kontynuować działania integrujące zespół klasowy.',
+        'Prowadzić zajęcia uczące rozwiązywania konfliktów bez przemocy.',
+        'Przeprowadzić godzinę wychowawczą o bezpieczeństwie i kulturze w sieci.',
+        'Ustalić z uczniami zasady zachowania na przerwach i konsekwentnie ich przestrzegać.',
+        'Wzmacniać pozytywne zachowania pochwałą i informacją dla rodziców.'
+      ]],
+      ['Nauczyciel przedmiotu', [
+        'Częściej stosować ocenianie kształtujące i informację zwrotną do prac uczniów.',
+        'Zorganizować powtórzenie materiału z I półrocza przed sprawdzianem [ ].',
+        'Dostosować wymagania do zaleceń z opinii i orzeczeń poradni.',
+        'Wprowadzić więcej pracy w parach i grupach.',
+        'Systematycznie sprawdzać prace domowe i omawiać najczęstsze błędy.'
+      ]],
+      ['Przedszkole', [
+        'Kontynuować ćwiczenia samoobsługowe i rozwijające samodzielność.',
+        'Codziennie prowadzić ćwiczenia artykulacyjne i oddechowe w formie zabawy.',
+        'Wprowadzać więcej zabaw rozwijających koncentrację uwagi.',
+        'Organizować codzienne zabawy ruchowe na świeżym powietrzu.',
+        'Kontynuować ćwiczenia przygotowujące do nauki czytania i pisania w grupie najstarszej.',
+        'Zachęcać rodziców do wspólnego czytania z dziećmi.'
+      ]],
+      ['Specjaliści i pomoc pp', [
+        'Kontynuować zajęcia rozwijające kompetencje emocjonalno-społeczne.',
+        'Ponownie zbadać dzieci objęte obserwacją i uzupełnić grupy terapeutyczne.',
+        'Zorganizować spotkanie dla rodziców na temat [ ].',
+        'Przekazać nauczycielom propozycje ćwiczeń do codziennej pracy z grupą.',
+        'Ocenić efektywność udzielanej pomocy i w razie potrzeby zmienić formy wsparcia.'
+      ]],
+      ['Współpraca z rodzicami', [
+        'Zaproponować rodzicom konsultacje indywidualne w dogodnych godzinach.',
+        'Informować rodziców na bieżąco o postępach i trudnościach dzieci.',
+        'Zaprosić rodziców do współorganizacji uroczystości i wycieczek.',
+        'Przygotować dla rodziców krótkie propozycje ćwiczeń do wykonania w domu.'
+      ]]
+    ],
+    mistakes: [
+      'Wnioski, które nic nie mówią: „pracować dalej”, „kontynuować dotychczasowe działania”.',
+      'Wnioski niezwiązane z opisem – w sprawozdaniu nie ma słowa o frekwencji, a wniosek dotyczy frekwencji.',
+      'Lista życzeń wobec innych („rodzice powinni bardziej dbać…”) zamiast własnych działań.',
+      'Dziesięć wniosków, z których żadnego nie da się sprawdzić w czerwcu.',
+      'Te same wnioski co rok temu – rada to pamięta.'
+    ],
+    faq: [
+      ['Ile wniosków napisać w sprawozdaniu półrocznym?', 'Zwykle 3–5. Ważniejsze od liczby jest to, żeby każdy wniosek wynikał z opisanych problemów i dało się w czerwcu sprawdzić, czy został zrealizowany.'],
+      ['Czym różni się wniosek od zalecenia?', 'Wniosek to Twoje działanie wynikające z analizy („zorganizować zajęcia wyrównawcze”). Zalecenie częściej formułuje ktoś z zewnątrz – poradnia, dyrektor, nadzór. W sprawozdaniu nauczyciela piszemy wnioski.'],
+      ['Jak napisać wnioski, gdy w klasie nie było większych problemów?', 'Oprzyj je na mocnych stronach: jak rozwijać to, co działa (np. zaangażowanie w projekty, wyniki w konkursach), i jak utrzymać dobrą atmosferę.'],
+      ['Czy mogę użyć AI do sformułowania wniosków?', 'Tak – opisz anonimowo, co zaobserwowałeś w I półroczu, a AI zaproponuje wnioski. Wybierz te, które naprawdę zrealizujesz.']
+    ],
+    extraLink: { url: 'sprawozdanie-wychowawcy-przyklady.html', text: 'Zobacz też: pełne sprawozdanie wychowawcy za I półrocze →' },
+    tool: SPR_TOOL('wnioski-polrocze', 'Dopisz w notatkach, co zaobserwowałeś w I półroczu (liczby, trudności, sukcesy – bez nazwisk), a EduSprawozdawca ułoży całe sprawozdanie zakończone wnioskami, które wynikają z Twoich danych. Za darmo, bez rejestracji.')
+  }
+);
+
 // Płatne pakiety grudniowe w sklepie naffy.io/edubox (od 17.11.2026). Strona z przykładami może mieć pole
 // `sklep: 'nazwa-kampanii'` – wtedy pod przykładami pokazuje się spokojna ramka „zobacz pakiet”, nie „kup teraz”.
 const SKLEP = [
