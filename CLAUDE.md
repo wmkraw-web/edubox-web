@@ -92,6 +92,9 @@ wzorów (np. EduDialog).
   nie da się zmienić przez API z sesji Claude – te przestawia się ręcznie w edytorze Make.
 - **Make.com** – pełna, aktualna mapa wszystkich scenariuszy: dokument „EduBox – mapa automatyzacji Make”
   (https://claude.ai/artifact/JnaAWonK7oQY3mPyJSkcXQ, stan 22.10.2026; dawny Word z 31.08 = archiwum).
+  **Krótkie adresy do Shortsów (12.2026):** `eduboxpro.pl/ada` → strona główna, `eduboxpro.pl/sprawdz` → ZanimKlikniesz
+  (przekierowania 307 w `vercel.json` → `redirects`, z UTM `utm_source=youtube&utm_medium=shorts`, bez nowej funkcji).
+  Adres z planszy końcowej i z głosu ma być krótki – z Shortsów nie da się kliknąć linku w opisie na telefonie (300–480 wyświetleń, 0 wejść).
   YouTube Shorts – jeden film dziennie, dwie serie na zmianę według parzystości dnia roku
   (`formatDate(now; "DDD"; "Europe/Warsaw") % 2`, filtr na module 2 – na pierwszym module filtr nie działa):
   - *"Minuta z Adą"* (id 7048286) — dni NIEPARZYSTE 17:00, promuje jedno konkretne
