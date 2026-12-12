@@ -22,6 +22,7 @@ import { ImapFlow } from 'imapflow';
 import nodemailer from 'nodemailer';
 import { parseCoffeePayment } from './_lib/parseCoffeePayment.js';
 import { extractEmailText } from './_lib/extractEmailText.js';
+import { isBuycoffeeNewsletter } from './_lib/coffeeNewsletter.js';
 import { getServiceAccountAccessToken } from './_lib/googleServiceAccountAuth.js';
 import { planForAmount } from './_lib/coffeePlan.js';
 
@@ -52,7 +53,7 @@ export default async function handler(req, res) {
         return res.status(401).json({ error: 'Unauthorized' });
     }
 
-    const results = { checked: 0, processed: 0, unrecognized: 0, errors: [] };
+    const results = { checked: 0, processed: 0, unrecognized: 0, newsletters: 0, errors: [] };
     let client;
 
     try {
@@ -122,7 +123,11 @@ export default async function handler(req, res) {
                         const text = extractEmailText(message.source);
                         const parsed = parseCoffeePayment(text);
 
-                        if (!parsed.ok) {
+                        if (!parsed.ok && isBuycoffeeNewsletter(message.source, text)) {
+                            // Newsletter/marketing Buycoffee (GetResponse) bez śladu wpłaty – bez alertu
+                            // (od 12.12.2026; wcześniej każdy newsletter dawał „Nierozpoznaną wiadomość”).
+                            results.newsletters++;
+                        } else if (!parsed.ok) {
                             results.unrecognized++;
                             await sendEmail(transporter, {
                                 to: process.env.GMAIL_ADDRESS,
