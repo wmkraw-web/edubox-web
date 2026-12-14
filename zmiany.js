@@ -3,6 +3,13 @@
 // Najnowsze wpisy na początku tablicy.
 window.CO_NOWEGO = [
     {
+        "id": "2026-12-14-nova-nowy-glos",
+        "date": "2026-12-14",
+        "tag": "Ulepszenie",
+        "title": "NOVA — nowy głos",
+        "description": "NOVA korzysta teraz z głosu Marin."
+    },
+    {
         "id": "2026-12-07-kody-pro-buycoffee-naprawione-wysylki-po-wplacie",
         "date": "2026-12-07",
         "tag": "Poprawka",
