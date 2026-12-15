@@ -1,5 +1,7 @@
 import { getServiceAccountAccessToken } from './_lib/googleServiceAccountAuth.js';
 import { isRateLimited } from './_lib/rateLimit.js';
+import nodemailer from 'nodemailer';
+import { isValidEmail, normalizeEmail, readCoffeeRows, recentCodeFor, issueCoffeeCode } from './_lib/coffeeIssue.js';
 import { YEAR_CODE_PATTERN, yearCodeUntil, BONUS_CODE_PATTERN, BONUS_SHEETS, bonusUntilFromRows } from './_lib/coffeePlan.js';
 import { KOLEKCJA as NEWSLETTER_KOLEKCJA, STARA_KOLEKCJA as NEWSLETTER_STARA, docId as newsletterDocId, signupData, fromDocument as newsletterFromDocument } from './_lib/newsletter.js';
 import { signedGetUrl, allowedOrigin, isPreviewPath, isUploadPath, sanitizePakiet, toFields, FIRESTORE_DOCS, KATALOG_PATH, DOC_ID } from './_lib/materialy.js';
@@ -483,6 +485,50 @@ async function handleNewsletterLista(req, res) {
   }
 }
 
+// Ręczne wydanie kodu PRO za kawę z panelu (od 15.12.2026) – gdy automat (api/coffee-check.js) nie
+// obsłużył wpłaty. Tylko po zalogowaniu (Basic Auth panelu). Bez `force` nie wydaje drugiego kodu osobie,
+// która dostała kod w ostatnich 48 h – zwraca wtedy istniejący kod (409), żeby nie mnożyć kodów.
+async function handleCoffeeManual(req, res) {
+  if (!checkAdminBasicAuth(req)) return res.status(401).json({ error: 'Brak autoryzacji.' });
+  const { email, name, amount, apology, force } = req.body || {};
+  if (!isValidEmail(email)) return res.status(400).json({ error: 'Wpisz poprawny adres e-mail wspierającego.' });
+  const kwota = String(amount == null ? '' : amount).trim();
+  if (!/^\d{1,5}([.,]\d{1,2})?$/.test(kwota)) return res.status(400).json({ error: 'Wpisz kwotę wpłaty w złotych, np. 10 albo 49,00.' });
+  for (const key of ['GMAIL_ADDRESS', 'GMAIL_APP_PASSWORD', 'GOOGLE_SERVICE_ACCOUNT_KEY', 'SHEETS_SPREADSHEET_ID']) {
+    if (!process.env[key]) return res.status(500).json({ error: `Brak zmiennej środowiskowej ${key} na Vercelu.` });
+  }
+  try {
+    const token = await getServiceAccountAccessToken(
+      JSON.parse(process.env.GOOGLE_SERVICE_ACCOUNT_KEY),
+      'https://www.googleapis.com/auth/spreadsheets'
+    );
+    const rows = await readCoffeeRows(token, process.env.SHEETS_SPREADSHEET_ID);
+    const dup = recentCodeFor(rows, email);
+    if (dup && !force) {
+      return res.status(409).json({ error: `Ta osoba dostała już kod ${dup[0]} (${dup[5]}). Jeśli to naprawdę druga wpłata, zaznacz „Wydaj mimo to”.`, istniejacyKod: dup[0] });
+    }
+    const transporter = nodemailer.createTransport({
+      service: 'gmail',
+      auth: { user: process.env.GMAIL_ADDRESS, pass: process.env.GMAIL_APP_PASSWORD }
+    });
+    const wynik = await issueCoffeeCode({
+      transporter,
+      accessToken: token,
+      spreadsheetId: process.env.SHEETS_SPREADSHEET_ID,
+      ownerEmail: process.env.GMAIL_ADDRESS,
+      payerEmail: normalizeEmail(email),
+      payerName: String(name || '').trim().slice(0, 80),
+      amount: kwota,
+      apology: Boolean(apology),
+      source: 'ręcznie z panelu'
+    });
+    return res.status(200).json({ ok: true, code: wynik.code, plan: wynik.plan.label, uwaga: wynik.confirmError || '' });
+  } catch (e) {
+    console.error('coffee-manual error', e && e.message);
+    return res.status(502).json({ error: `Nie udało się wydać kodu: ${e.message}` });
+  }
+}
+
 export default async function handler(req, res) {
   if (req.method === 'GET' && req.query && req.query.podglad) {
     return handleMaterialyPreview(req, res);
@@ -510,6 +556,7 @@ export default async function handler(req, res) {
   if (action === 'materialy-upload-start') return handleMaterialyUploadStart(req, res);
   if (action === 'newsletter-zapisz') return handleNewsletterZapisz(req, res);
   if (action === 'newsletter-lista') return handleNewsletterLista(req, res);
+  if (action === 'coffee-manual') return handleCoffeeManual(req, res);
 
   // --- Zachowanie domyślne, dokładnie jak dotychczas (menu.html, activatePro) ---
   const { code } = req.body;

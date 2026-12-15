@@ -17,32 +17,20 @@
 //   SHEETS_SPREADSHEET_ID       - "1qccAchzRDlcRPjsTINt8wEBW2WXWk6HXIb-7UyBei8s"
 //   COFFEE_CHECK_SECRET         - dowolny losowy string, potwierdza że wywołanie przychodzi z GitHub Actions
 
-import crypto from 'crypto';
 import { ImapFlow } from 'imapflow';
 import nodemailer from 'nodemailer';
 import { parseCoffeePayment } from './_lib/parseCoffeePayment.js';
 import { extractEmailText } from './_lib/extractEmailText.js';
 import { isBuycoffeeNewsletter } from './_lib/coffeeNewsletter.js';
 import { getServiceAccountAccessToken } from './_lib/googleServiceAccountAuth.js';
-import { planForAmount } from './_lib/coffeePlan.js';
+import { issueCoffeeCode, readCoffeeRows, recentCodeFor } from './_lib/coffeeIssue.js';
+
+// Ile dni wstecz przeglądamy „Wszystkie wiadomości”. Starsze nieprzeczytane maile od Buycoffee nie są ruszane
+// (żeby po zmianie z 15.12.2026 nie wydać kodów za dawne, dawno załatwione wpłaty).
+const LOOKBACK_DAYS = 3;
 
 async function sendEmail(transporter, { to, subject, text }) {
     await transporter.sendMail({ from: process.env.GMAIL_ADDRESS, to, subject, text });
-}
-
-async function appendSheetRow(accessToken, spreadsheetId, values) {
-    const res = await fetch(
-        `https://sheets.googleapis.com/v4/spreadsheets/${spreadsheetId}/values/Coffee_Codes!A:F:append?valueInputOption=USER_ENTERED&insertDataOption=INSERT_ROWS`,
-        {
-            method: 'POST',
-            headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' },
-            body: JSON.stringify({ values: [values] })
-        }
-    );
-    if (!res.ok) {
-        const data = await res.json().catch(() => ({}));
-        throw new Error(`Błąd zapisu do arkusza: ${data.error?.message || res.status}`);
-    }
 }
 
 export default async function handler(req, res) {
@@ -97,24 +85,34 @@ export default async function handler(req, res) {
         // (pierwsza wiadomość od tego nadawcy), więc INBOX-only wyszukiwanie zwracało "checked:0" bez
         // żadnego błędu - a mechanizm ratunkowy (alert mailowy) uruchamia się tylko gdy wiadomość
         // ZOSTANIE znaleziona, ale nie da się jej rozpoznać, więc ta luka przechodziła bezgłośnie.
-        // UWAGA: folderu "Wszystkie wiadomości" (\All) celowo NIE używamy - w Gmailu ten folder z
-        // definicji WYKLUCZA Spam i Kosz, więc nie rozwiązałby tego konkretnego problemu.
+        // „Wszystkie wiadomości” (\All) w Gmailu WYKLUCZA Spam i Kosz – sam by więc tej luki nie zamknął,
+        // dlatego Spam (\Junk) przeglądamy zawsze osobno.
         //
         // Nazwy tych folderów po stronie IMAP bywają zależne od języka interfejsu konta Gmail (np.
         // polski: "[Gmail]/Spam" vs angielski: "[Gmail]/Spam" - zwykle to samo, ale dla pewności i
-        // tak wyszukujemy po prawdziwej roli folderu (atrybuty specjalne \Inbox i \Junk), nie po
+        // tak wyszukujemy po prawdziwej roli folderu (atrybuty specjalne \All / \Inbox i \Junk), nie po
         // nazwie, żeby nie zgadywać.
+        // OD 15.12.2026: „Wszystkie wiadomości” (\All) zamiast samych Odebranych. Realny przypadek: wpłata Alicji
+        // (15.12.2026) w ogóle nie trafiła do przetwarzania – mail nie leżał nieprzeczytany w Odebranych
+        // (zarchiwizowany / pod etykietą), a „checked: 0” nie dawało żadnego alarmu. \All obejmuje Odebrane,
+        // archiwum i etykiety, ale NIE obejmuje Spamu – dlatego dalej szukamy też w \Junk. Gdy konto nie ma
+        // \All (inne ustawienia IMAP), wracamy do \Inbox. Okno LOOKBACK_DAYS + bezpiecznik recentCodeFor
+        // pilnują, żeby nikt nie dostał kodu dwa razy.
         const mailboxes = await client.list();
-        const targetBoxes = mailboxes.filter(mb => mb.specialUse === '\\Inbox' || mb.specialUse === '\\Junk');
-        if (targetBoxes.length === 0) {
-            throw new Error('Nie znaleziono folderów Odebrane/Spam (\\Inbox, \\Junk) na koncie Gmail - sprawdź konfigurację IMAP.');
+        const allBox = mailboxes.find(mb => mb.specialUse === '\\All');
+        const mainBox = allBox || mailboxes.find(mb => mb.specialUse === '\\Inbox');
+        const targetBoxes = [mainBox, mailboxes.find(mb => mb.specialUse === '\\Junk')].filter(Boolean);
+        if (!mainBox) {
+            throw new Error('Nie znaleziono folderów Wszystkie/Odebrane (\\All, \\Inbox) na koncie Gmail - sprawdź konfigurację IMAP.');
         }
+        const since = new Date(Date.now() - LOOKBACK_DAYS * 24 * 60 * 60 * 1000);
+        let sheetRows = null; // wczytywane raz, dopiero przy pierwszej rozpoznanej wpłacie
 
         for (const box of targetBoxes) {
             const lock = await client.getMailboxLock(box.path);
             try {
                 // Nieprzeczytane maile od Buycoffee - "nieprzeczytane" pełni tu rolę "jeszcze nieprzetworzone".
-                const uids = await client.search({ seen: false, from: 'buycoffee.to' });
+                const uids = await client.search({ seen: false, from: 'buycoffee.to', since });
                 results.checked += uids.length;
 
                 for (const uid of uids) {
@@ -137,32 +135,32 @@ export default async function handler(req, res) {
                         } else {
                             // Drobna kawa = 7 dni (kod KAWA-, weryfikacja w Make); od 49 zł = 12 miesięcy
                             // (kod ROK-, weryfikacja w api/verify-code.js bezpośrednio z arkusza).
-                            const plan = planForAmount(parsed.amount);
-                            const code = `${plan.prefix}-${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
-                            await appendSheetRow(sheetsAccessToken, process.env.SHEETS_SPREADSHEET_ID, [
-                                code, parsed.payerEmail, parsed.payerName, parsed.amount, 'unused', new Date().toISOString()
-                            ]);
-                            const yearly = plan.days === 365;
-                            await sendEmail(transporter, {
-                                to: parsed.payerEmail,
-                                subject: yearly
-                                    ? 'Dziękujemy za roczne wsparcie! Twój kod PRO na 12 miesięcy ☕'
-                                    : 'Dziękujemy za kawę! Twój kod PRO na 7 dni ☕',
-                                text: `Cześć!\n\n${yearly ? 'Dziękujemy za roczne wsparcie EduBox AI' : 'Dziękujemy za postawioną kawę dla EduBox AI'} — to naprawdę dużo dla nas znaczy!\n\nOto Twój kod dostępu PRO:\n\n${code}\n\nWpisz go na eduboxpro.pl (przycisk odblokowania Premium w dowolnym narzędziu) — dostaniesz ${plan.label} pełnego dostępu PRO${yearly ? ', liczone od dziś' : ''}.\n\nDzięki, że jesteś z nami!\nZespół EduBox AI`
-                            });
-                            results.processed++;
-
-                            // Potwierdzenie dla właściciela (od 2.12.2026): wcześniej mail szedł tylko przy
-                            // błędzie, więc po udanej wpłacie nie było żadnego śladu poza arkuszem i Wysłanymi.
-                            // Osobny try - nieudane potwierdzenie nie może cofnąć już wysłanego kodu.
-                            try {
+                            if (!sheetRows) sheetRows = await readCoffeeRows(sheetsAccessToken, process.env.SHEETS_SPREADSHEET_ID);
+                            const duplicate = recentCodeFor(sheetRows, parsed.payerEmail);
+                            if (duplicate) {
+                                // Ta osoba dostała już kod w ostatnich 48 h (np. wydany ręcznie z panelu) – nie wysyłamy drugiego.
+                                results.duplicates = (results.duplicates || 0) + 1;
                                 await sendEmail(transporter, {
                                     to: process.env.GMAIL_ADDRESS,
-                                    subject: `✅ Kawa obsłużona: ${parsed.amount} zł → ${code}`,
-                                    text: `Wpłata z Buycoffee obsłużona automatycznie.\n\nWspierający: ${parsed.payerName} (${parsed.payerEmail})\nKwota: ${parsed.amount} zł\nKod: ${code} (${plan.label})\n\nKod zapisany w arkuszu Coffee_Codes i wysłany wspierającemu.`
+                                    subject: `ℹ️ Wpłata pominięta – kod już wydany (${duplicate[0]})`,
+                                    text: `Mail z Buycoffee: ${parsed.payerName} (${parsed.payerEmail}), ${parsed.amount} zł.\n\nTa osoba ma już kod ${duplicate[0]} z ${duplicate[5]}, więc automat NIE wysłał drugiego.\nJeśli to naprawdę druga wpłata, wydaj kod ręcznie w panelu (eduboxpro.pl/panel-materialy.html → „Wydaj kod PRO ręcznie”).`
                                 });
-                            } catch (confirmError) {
-                                results.errors.push({ uid, folder: box.path, message: `Kod wysłany, ale potwierdzenie dla właściciela nie wyszło: ${confirmError.message}` });
+                            } else {
+                                const issued = await issueCoffeeCode({
+                                    transporter,
+                                    accessToken: sheetsAccessToken,
+                                    spreadsheetId: process.env.SHEETS_SPREADSHEET_ID,
+                                    ownerEmail: process.env.GMAIL_ADDRESS,
+                                    payerEmail: parsed.payerEmail,
+                                    payerName: parsed.payerName,
+                                    amount: parsed.amount,
+                                    source: 'automat'
+                                });
+                                sheetRows.push([issued.code, parsed.payerEmail, parsed.payerName, parsed.amount, 'unused', new Date().toISOString()]);
+                                results.processed++;
+                                if (issued.confirmError) {
+                                    results.errors.push({ uid, folder: box.path, message: `Kod wysłany, ale potwierdzenie dla właściciela nie wyszło: ${issued.confirmError}` });
+                                }
                             }
                         }
 

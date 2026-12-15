@@ -168,7 +168,9 @@ wzorów (np. EduDialog).
   15/30/60 s). Limit Costs API (30/min) liczy się na całą organizację – 19.11.2026 drugie z dwóch zapytań dostało
   429 i poszedł fałszywy „alert kosztowy”. Teraz chwilowy limit daje tylko ostrzeżenie w Actions, a mail dopiero
   po 3 dniach z rzędu (licznik w cache `cost-alert-state-*`). Inne błędy (np. 401) nadal od razu mailem.
-  `coffee-check.yml` (co 5 min — wpłaty buycoffee.to → kod PRO),
+  `coffee-check.yml` (co 5 min — wpłaty buycoffee.to → kod PRO; od 15.12.2026 PĘTLA: jeden przebieg sprawdza
+  co 5 min przez ~5,5 h i sam uruchamia następcę, bo `cron: */5` GitHub odpalał co 9–15 h; cron co 30 min tylko
+  wznawia przerwany łańcuch),
   `weekly-report.yml` (poniedziałki — raport tygodniowy).
   **Porada dnia** (od 22.10.2026) NIE idzie już przez Make ani AI: `porada-dnia.js` ma stałą pulę
   (`OGOLNE` + `SEZON` na miesiące) i sam wybiera poradę według daty (`pick`, co 3. dzień sezonowa);
@@ -1141,6 +1143,13 @@ w Make, scenariusz Coffee-Verify) albo – od 49 zł – `ROK-…` (365 dni od w
 `api/verify-code.js` sprawdza bezpośrednio w arkuszu `Coffee_Codes` (A kod, F data). Logika planu:
 `api/_lib/coffeePlan.js` (testy `node api/_lib/coffeePlan.test.js`). Przeglądarka obsługuje oba typy
 przez `bonus/until` (eduboxBonusUntil).
+**Wydawanie kodu (od 15.12.2026, `api/_lib/coffeeIssue.js`, testy `coffeeIssue.test.js`):** jeden moduł dla automatu
+i dla **ręcznego wydania z panelu** (`panel-materialy.html` → „☕ Wydaj kod PRO ręcznie”, akcja `coffee-manual` w
+`api/verify-code.js`, tylko z Basic Auth): najpierw wiersz w arkuszu, potem mail do wspierającego (opcjonalnie
+z przeprosinami) i potwierdzenie na edubox.ai. Automat przegląda „Wszystkie wiadomości” (`\All`) + Spam z ostatnich
+3 dni (`LOOKBACK_DAYS`), a nie same Odebrane – 15.12.2026 wpłata utknęła, bo mail nie leżał nieprzeczytany w Odebranych.
+Bezpiecznik `recentCodeFor`: ten sam e-mail z kodem w ostatnich 48 h = automat nie wysyła drugiego kodu (mail
+„ℹ️ Wpłata pominięta”), panel zwraca 409 i pozwala wydać „mimo to”.
 **Aktywacja vs pobieranie (od 21.10.2026):** Make (Coffee-Verify / Referral-Verify) przy sprawdzeniu ZUŻYWA kod
 („used” + data w kolumnie UsedAt), więc wolno go wołać tylko przy aktywacji – i tylko z pasującym prefiksem
 (`EDU-` → polecenia, `KAWA-` → kawa). Pobieranie z Bazy Materiałów (`isCodeCurrentlyValid`) czyta arkusz bez zapisu

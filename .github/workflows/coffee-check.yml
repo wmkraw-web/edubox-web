@@ -1,21 +1,62 @@
 name: Sprawdzaj wpłaty kawa (Buycoffee)
 
-# Uruchamia się co 5 minut i woła nasz endpoint na Vercelu, który sprawdza skrzynkę Gmail
-# i wysyła kody PRO. Zastępuje wcześniejszy scenariusz Make (przeniesione, bo logikę dało się
-# w pełni przetestować lokalnie przed wdrożeniem - patrz api/_lib/parseCoffeePayment.test.js).
+# Woła nasz endpoint na Vercelu, który sprawdza skrzynkę Gmail i wysyła kody PRO
+# (logika i testy: api/coffee-check.js, api/_lib/coffeeIssue.js).
+#
+# OD 15.12.2026 – PĘTLA ZAMIAST HARMONOGRAMU. GitHub odpalał `cron: */5` w praktyce co 9–15 GODZIN
+# (sprawdzone w historii przebiegów 8–14.12.2026), więc klientka czekała na kod pół dnia. Teraz jeden
+# przebieg sprawdza wpłaty co 5 minut przez ok. 5 h 30 min, a na końcu sam uruchamia następny przebieg
+# (workflow_dispatch tokenem GITHUB_TOKEN – ten jeden rodzaj zdarzenia GitHub pozwala tak wywołać).
+# Harmonogram zostaje tylko jako „rozrusznik”: gdyby łańcuch się przerwał, kolejny zaplanowany przebieg
+# go wznowi. `concurrency` pilnuje, żeby naraz chodził jeden łańcuch (zaplanowany przebieg czeka w kolejce,
+# a w kolejce GitHub trzyma najwyżej jeden). Repo jest publiczne – minuty Actions są darmowe.
 on:
-  # Sekrety skonfigurowane i zweryfikowane na żywo (20.08.2026, run #4: checked=4, processed=4,
-  # errors=0) - harmonogram aktywny.
   schedule:
-    - cron: '*/5 * * * *'
-  workflow_dispatch: {} # pozwala też odpalić ręcznie z zakładki "Actions" na GitHubie, do testów
+    - cron: '*/30 * * * *'
+  workflow_dispatch: {} # ręcznie z zakładki "Actions" albo jako następca pętli
+
+concurrency:
+  group: coffee-check
+  cancel-in-progress: false
+
+permissions:
+  actions: write   # do uruchomienia następcy
+  contents: read
 
 jobs:
   check:
     runs-on: ubuntu-latest
+    timeout-minutes: 358
     steps:
-      - name: Wywołaj /api/coffee-check na eduboxpro.pl
+      - name: Sprawdzaj wpłaty co 5 minut (ok. 5 h 30 min)
+        id: petla
+        timeout-minutes: 345 # zostaje czas na uruchomienie następcy, nawet gdy coś się zawiesi
+        continue-on-error: true
         run: |
-          curl -sS -X POST "https://eduboxpro.pl/api/coffee-check" \
-            -H "Authorization: Bearer ${{ secrets.COFFEE_CHECK_SECRET }}" \
-            --fail-with-body
+          bledy=0
+          for i in $(seq 1 65); do
+            echo "::group::Przebieg $i ($(date -u +%H:%M) UTC)"
+            if ! curl -sS -X POST "https://eduboxpro.pl/api/coffee-check" \
+                 -H "Authorization: Bearer ${{ secrets.COFFEE_CHECK_SECRET }}" \
+                 --max-time 120 --fail-with-body; then
+              bledy=$((bledy + 1))
+              echo "::warning::Sprawdzenie $i nie powiodło się"
+            fi
+            echo
+            echo "::endgroup::"
+            if [ "$i" -lt 65 ]; then sleep 300; fi
+          done
+          echo "bledy=$bledy" >> "$GITHUB_OUTPUT"
+
+      - name: Uruchom następny przebieg pętli
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api -X POST "repos/${{ github.repository }}/actions/workflows/coffee-check.yml/dispatches" -f ref=main
+
+      - name: Czerwony przebieg, gdy było dużo błędów (mail z GitHuba)
+        if: steps.petla.outputs.bledy != '' && steps.petla.outputs.bledy != '0'
+        run: |
+          echo "Nieudanych sprawdzeń: ${{ steps.petla.outputs.bledy }} na 65"
+          [ "${{ steps.petla.outputs.bledy }}" -lt 5 ] || exit 1
