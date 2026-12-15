@@ -784,6 +784,48 @@
             );
         }
 
+        // Ręczne wydanie kodu PRO za kawę (od 15.12.2026) – gdy automat nie obsłużył wpłaty z Buycoffee.
+        // Serwer (api/verify-code.js, akcja coffee-manual) zapisuje kod w arkuszu Coffee_Codes i wysyła go mailem.
+        function KodKawaRecznie({ authHeader, onAuthError }) {
+            const [form, setForm] = useState({ email: '', name: '', amount: '', apology: true, force: false });
+            const [stan, setStan] = useState({ status: 'idle', blad: '', wynik: null, duplikat: false });
+            const ustaw = (k) => (e) => setForm(f => ({ ...f, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value }));
+            const kwota = Number(String(form.amount).replace(',', '.'));
+            const plan = Number.isFinite(kwota) && form.amount !== '' ? (kwota >= 49 ? '12 miesięcy (kod ROK-)' : '7 dni (kod KAWA-)') : '';
+            const wydaj = async () => {
+                if (!window.confirm(`Wysłać kod PRO na adres ${form.email.trim()}?`)) return;
+                setStan({ status: 'loading', blad: '', wynik: null, duplikat: false });
+                try {
+                    const d = await apiCall(authHeader, 'coffee-manual', form);
+                    setStan({ status: 'done', blad: '', wynik: d, duplikat: false });
+                    setForm({ email: '', name: '', amount: '', apology: true, force: false });
+                } catch (e) {
+                    if (e.status === 401) { onAuthError(); return; }
+                    setStan({ status: 'error', blad: e.message, wynik: null, duplikat: e.status === 409 });
+                }
+            };
+            const pole = "w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-white text-sm";
+            return (
+                <div className="bg-slate-900/60 border border-slate-700 rounded-2xl p-5 mb-6">
+                    <h2 className="text-lg font-black text-white">☕ Wydaj kod PRO ręcznie</h2>
+                    <p className="text-sm text-slate-400 mb-4">Gdy ktoś wpłacił na Buycoffee, a kod nie przyszedł. Kod zapisze się w arkuszu i od razu pójdzie mailem do tej osoby (kopia – potwierdzenie na edubox.ai).</p>
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                        <label className="text-sm text-slate-300">E-mail wspierającego<input type="email" value={form.email} onChange={ustaw('email')} className={pole} placeholder="np. ala@wp.pl" /></label>
+                        <label className="text-sm text-slate-300">Imię (opcjonalnie)<input value={form.name} onChange={ustaw('name')} className={pole} /></label>
+                        <label className="text-sm text-slate-300">Kwota w zł<input inputMode="decimal" value={form.amount} onChange={ustaw('amount')} className={pole} placeholder="np. 10" /></label>
+                    </div>
+                    {plan && <p className="text-sm text-amber-300 mt-2">Dostanie: <b>{plan}</b></p>}
+                    <div className="flex flex-wrap gap-4 mt-3 text-sm text-slate-300">
+                        <label className="flex items-center gap-2"><input type="checkbox" checked={form.apology} onChange={ustaw('apology')} /> Dopisz przeprosiny za opóźnienie</label>
+                        {stan.duplikat && <label className="flex items-center gap-2 text-rose-300"><input type="checkbox" checked={form.force} onChange={ustaw('force')} /> Wydaj mimo to (to druga wpłata)</label>}
+                    </div>
+                    <button onClick={wydaj} disabled={stan.status === 'loading' || !form.email.trim() || !form.amount.trim()} className="mt-4 bg-amber-500 hover:bg-amber-400 disabled:opacity-60 text-slate-950 font-black px-5 py-2 rounded-xl text-sm">{stan.status === 'loading' ? 'Wysyłam…' : 'Wydaj i wyślij kod'}</button>
+                    {stan.status === 'error' && <p className="text-sm font-bold text-rose-400 mt-3">{stan.blad}</p>}
+                    {stan.status === 'done' && stan.wynik && <p className="text-sm font-bold text-emerald-400 mt-3">Gotowe: kod {stan.wynik.code} ({stan.wynik.plan}) zapisany w arkuszu i wysłany.{stan.wynik.uwaga ? ` Uwaga: ${stan.wynik.uwaga}` : ''}</p>}
+                </div>
+            );
+        }
+
         function App() {
             const [authHeader, setAuthHeader] = useState(null);
 
@@ -803,6 +845,7 @@
                                     Pliki wgrywasz i usuwasz przez chroniony serwer (dane logowania nie są nigdzie zapisywane, znikają po zamknięciu karty). Wszystko co tu zapiszesz od razu pojawia się w publicznym katalogu.
                                 </p>
                             </div>
+                            <KodKawaRecznie authHeader={authHeader} onAuthError={() => setAuthHeader(null)} />
                             <ListaMailingowa authHeader={authHeader} onAuthError={() => setAuthHeader(null)} />
                             <PanelMaterialy authHeader={authHeader} onWyloguj={() => setAuthHeader(null)} />
                         </>
