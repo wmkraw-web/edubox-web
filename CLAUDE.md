@@ -214,6 +214,13 @@ zawsze z dopiskiem, że płatne pakiety utrzymują darmową resztę. Pakiety do 
 (każdy krok w dwóch wersjach), wróżby bez ognia; baner na stronie głównej i w `materialy.html` znika 28.11.2026
 (`sklep-andrzejki.webp`, `sklep_click` z `produkt: 'andrzejki'`). Darmowych Andrzejek z generatora NIE publikujemy –
 konkurowałyby z płatnym pakietem.
+**Darmowe kartki świąteczne (`kartki-swiateczne.html`, od 15.12.2026):** prezent do grup nauczycielskich na Facebooku –
+statyczna strona z bezpośrednim pobieraniem (bez e-maila i kodu), PDF-y w `pobierz/kartki-swiateczne-przedszkole.pdf`
+(39 s., z wersją ułatwioną) i `pobierz/kartki-swiateczne-klasy-1-3.pdf` (35 s., z prezentem pop-up). Generator PDF poza
+repo (folder właściciela, reportlab, rysunki wektorowe). Zasada zatwierdzona przez właściciela: na kartce po przyklejeniu
+elementów nie może zostać nic pomocniczego (numery, podpisy) – tylko pola kleju i obrysy POD elementami. Zdarzenia GA
+`kartki_download` (`wersja`) i `sklep_click` (`miejsce: 'kartki-swiateczne'`); ramka z pakietami grudniowymi znika
+po 24.12.2026 (warunek z datą w skrypcie). Linki z Facebooka: `?utm_source=facebook&utm_medium=grupa&utm_campaign=kartki-swiateczne`.
 **Mikołajki – wielki pakiet** (`mikolajki`, 19 zł, od 18.11.2026): przedszkole + klasy 1–3, 4 piosenki MP3 i 3 teledyski MP4;
 baner na stronie głównej i w `materialy.html` znika 5.12.2026 (`sklep-mikolajki.webp`, `produkt: 'mikolajki'`). Darmowych
 Mikołajek z generatora też NIE publikujemy.
