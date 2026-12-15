@@ -219,8 +219,8 @@ statyczna strona z bezpośrednim pobieraniem (bez e-maila i kodu), PDF-y w `pobi
 (39 s., z wersją ułatwioną) i `pobierz/kartki-swiateczne-klasy-1-3.pdf` (35 s., z prezentem pop-up). Generator PDF poza
 repo (folder właściciela, reportlab, rysunki wektorowe). Zasada zatwierdzona przez właściciela: na kartce po przyklejeniu
 elementów nie może zostać nic pomocniczego (numery, podpisy) – tylko pola kleju i obrysy POD elementami. Zdarzenia GA
-`kartki_download` (`wersja`) i `sklep_click` (`miejsce: 'kartki-swiateczne'`); ramka z pakietami grudniowymi znika
-po 24.12.2026 (warunek z datą w skrypcie). Linki z Facebooka: `?utm_source=facebook&utm_medium=grupa&utm_campaign=kartki-swiateczne`.
+`kartki_download` (`wersja`) i `sklep_click` (`miejsce: 'kartki-swiateczne'`); ramka z płatnymi pakietami: każdy link
+ma własną datę końca (`data-do`: grudniowe do 24.12.2026, `dzien-babci-i-dziadka` do 22.01.2027), ramka znika z ostatnim. Linki z Facebooka: `?utm_source=facebook&utm_medium=grupa&utm_campaign=kartki-swiateczne`.
 **Mikołajki – wielki pakiet** (`mikolajki`, 19 zł, od 18.11.2026): przedszkole + klasy 1–3, 4 piosenki MP3 i 3 teledyski MP4;
 baner na stronie głównej i w `materialy.html` znika 5.12.2026 (`sklep-mikolajki.webp`, `produkt: 'mikolajki'`). Darmowych
 Mikołajek z generatora też NIE publikujemy.
