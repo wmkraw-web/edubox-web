@@ -221,6 +221,7 @@ repo (folder właściciela, reportlab, rysunki wektorowe). Zasada zatwierdzona p
 elementów nie może zostać nic pomocniczego (numery, podpisy) – tylko pola kleju i obrysy POD elementami. Zdarzenia GA
 `kartki_download` (`wersja`) i `sklep_click` (`miejsce: 'kartki-swiateczne'`); ramka z płatnymi pakietami: każdy link
 ma własną datę końca (`data-do`: grudniowe do 24.12.2026, `dzien-babci-i-dziadka` do 22.01.2027), ramka znika z ostatnim. Pod nią ramka `#laurka` (do 17.01.2027, zdarzenie GA `laurka_click`) z linkiem do płatnej usługi właściciela „Laurka od całej grupy” na zyczeniazimieniem.pl (osobna marka, UTM `utm_campaign=laurka-od-grupy`). Linki z Facebooka: `?utm_source=facebook&utm_medium=grupa&utm_campaign=kartki-swiateczne`.
+**Dzień Babci i Dziadka – album wspomnień** (`dzien-babci-i-dziadka`, 19 zł): baner na stronie głównej i w `materialy.html` od 16.12.2026, znika 22.01.2027 (`sklep-dzien-babci.webp` – kadr z okładki produktu w Naffy, `produkt: 'dzien-babci-i-dziadka'`); grudniowy baner nad nim do 24.12.
 **Mikołajki – wielki pakiet** (`mikolajki`, 19 zł, od 18.11.2026): przedszkole + klasy 1–3, 4 piosenki MP3 i 3 teledyski MP4;
 baner na stronie głównej i w `materialy.html` znika 5.12.2026 (`sklep-mikolajki.webp`, `produkt: 'mikolajki'`). Darmowych
 Mikołajek z generatora też NIE publikujemy.
