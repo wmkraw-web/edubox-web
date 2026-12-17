@@ -28,6 +28,7 @@
 
     <script src="/materialy-wspolne.js"></script>
     <script src="/zmiany.js"></script>
+    <script src="/hymny-dane.js"></script>
 
     <style>
         body { font-family: 'Inter', sans-serif; background-color: #020617; color: #f8fafc; overflow-x: hidden; margin: 0; padding: 0; }
@@ -798,6 +799,54 @@
 
         // Liczniki bez ciasteczek (od 18.12.2026, api/_lib/liczniki.js): wejścia i pobrania darmowych materiałów,
         // liczone niezależnie od zgody na cookies (GA widzi tylko część ruchu z telefonów).
+        // Hymny grup (od 18.12.2026, api/_lib/hymny.js): zgłoszenia nowych nazw i „powiadom mnie” + wysyłka „hymn gotowy”.
+        function HymnyZgloszenia({ authHeader, onAuthError }) {
+            const [stan, setStan] = useState({ status: 'idle', grupy: null, blad: '', info: '' });
+            const wczytaj = async () => {
+                setStan(s => ({ ...s, status: 'load', blad: '' }));
+                try {
+                    const d = await apiCall(authHeader, 'hymn-zgloszenia', {});
+                    setStan({ status: 'idle', grupy: d.grupy || [], blad: '', info: '' });
+                } catch (e) { if (e.status === 401) { onAuthError(); return; } setStan(s => ({ ...s, status: 'idle', blad: e.message })); }
+            };
+            const gotowe = async (g) => {
+                const znany = window.EduHymny && window.EduHymny.znajdz(g.nazwa);
+                const slug = znany ? znany.slug : window.prompt(`Slug strony dla „${g.nazwa}” (małe litery bez ogonków, taki sam jak w hymny-dane.js):`, window.EduHymny ? window.EduHymny.bezOgonkow(g.nazwa).replace(/[^a-z]/g, '') : '');
+                if (!slug) return;
+                if (znany && !znany.mp3 && !confirm(`W hymny-dane.js hymn „${znany.nazwa}” nie ma jeszcze pliku MP3 – link pokaże „powstaje”. Wysłać mimo to?`)) return;
+                if (!confirm(`Wysłać „hymn gotowy” do ${g.adresy} ${g.adresy === 1 ? 'osoby' : 'osób'} i usunąć ${g.liczba} zgłoszeń „${g.nazwa}”?`)) return;
+                setStan(s => ({ ...s, status: 'send', blad: '' }));
+                try {
+                    const d = await apiCall(authHeader, 'hymn-gotowe', { nazwa: znany ? znany.nazwa : g.nazwa, klucz: g.klucz, slug });
+                    setStan(s => ({ ...s, status: 'idle', info: `Wysłano ${d.wyslano} maili, usunięto zgłoszenia „${g.nazwa}”.${d.bledy && d.bledy.length ? ' Błędy: ' + d.bledy.join('; ') : ''}`, grupy: (s.grupy || []).filter(x => x.klucz !== g.klucz) }));
+                } catch (e) { if (e.status === 401) { onAuthError(); return; } setStan(s => ({ ...s, status: 'idle', blad: e.message })); }
+            };
+            return (
+                <div className="bg-slate-900/60 border border-slate-700 rounded-2xl p-5 mb-6">
+                    <div className="flex flex-wrap items-center justify-between gap-3 mb-2">
+                        <h2 className="text-lg font-black text-white">🎵 Hymny grup – zgłoszenia</h2>
+                        <button onClick={wczytaj} disabled={stan.status !== 'idle'} className="bg-violet-600 hover:bg-violet-500 disabled:opacity-60 text-white font-bold px-4 py-2 rounded-xl text-sm">{stan.status === 'load' ? 'Wczytuję…' : 'Pokaż zgłoszenia'}</button>
+                    </div>
+                    <p className="text-sm text-slate-400 mb-3">Nazwy grup, o które proszą nauczycielki (najczęstsze na górze). Po nagraniu i dopisaniu MP3 w hymny-dane.js kliknij „Gotowe – wyślij maile”.</p>
+                    {stan.grupy && !stan.grupy.length && <p className="text-sm text-slate-300">Na razie brak zgłoszeń.</p>}
+                    {stan.grupy && stan.grupy.length > 0 && (
+                        <div className="overflow-x-auto"><table className="w-full text-sm">
+                            <thead><tr className="text-left text-slate-400"><th className="px-3 py-2">Grupa</th><th className="px-3 py-2">Zgłoszeń</th><th className="px-3 py-2">Z adresem</th><th className="px-3 py-2"></th></tr></thead>
+                            <tbody>{stan.grupy.map(g => (
+                                <tr key={g.klucz} className="border-t border-slate-800">
+                                    <td className="px-3 py-2 font-bold text-white">{g.nazwa}{window.EduHymny && window.EduHymny.znajdz(g.nazwa) ? ' ✍️' : ''}</td>
+                                    <td className="px-3 py-2 text-slate-300">{g.liczba}</td>
+                                    <td className="px-3 py-2 text-slate-300">{g.adresy}</td>
+                                    <td className="px-3 py-2 text-right"><button onClick={() => gotowe(g)} disabled={stan.status !== 'idle'} className="text-xs font-bold text-emerald-400 hover:text-emerald-300">Gotowe – wyślij maile</button></td>
+                                </tr>))}</tbody>
+                        </table><p className="text-xs text-slate-500 mt-2">✍️ = tekst hymnu już jest w hymny-dane.js.</p></div>
+                    )}
+                    {stan.info && <p className="text-sm font-bold text-emerald-300 mt-3">{stan.info}</p>}
+                    {stan.blad && <p className="text-sm font-bold text-rose-400 mt-3">{stan.blad}</p>}
+                </div>
+            );
+        }
+
         function Liczniki({ authHeader, onAuthError }) {
             const [stan, setStan] = useState({ status: 'idle', liczniki: [], blad: '' });
             const wczytaj = async () => {
@@ -972,6 +1021,7 @@
                                 </p>
                             </div>
                             <Liczniki authHeader={authHeader} onAuthError={() => setAuthHeader(null)} />
+                            <HymnyZgloszenia authHeader={authHeader} onAuthError={() => setAuthHeader(null)} />
                             <KodKawaRecznie authHeader={authHeader} onAuthError={() => setAuthHeader(null)} />
                             <ListaMailingowa authHeader={authHeader} onAuthError={() => setAuthHeader(null)} />
                             <WiadomoscDoListy authHeader={authHeader} onAuthError={() => setAuthHeader(null)} />

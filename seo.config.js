@@ -85,6 +85,7 @@ module.exports = {
     { path: 'opinia-o-uczniu-zdolnym-przyklady.html', changefreq: 'monthly', priority: '0.8', ogType: 'article' },
     { path: 'opinia-o-uczniu-do-sadu-przyklady.html', changefreq: 'monthly', priority: '0.8', ogType: 'article' },
     { path: 'kartki-swiateczne.html', changefreq: 'weekly', priority: '0.8' },
+    { path: 'quiz-nauczyciel.html', changefreq: 'monthly', priority: '0.7' },
     { path: 'sprawozdanie-nauczyciela-przedszkola-przyklady.html', changefreq: 'monthly', priority: '0.8', ogType: 'article' },
     { path: 'sprawozdanie-pedagoga-szkolnego-przyklady.html', changefreq: 'monthly', priority: '0.8', ogType: 'article' },
     { path: 'sprawozdanie-logopedy-przyklady.html', changefreq: 'monthly', priority: '0.8', ogType: 'article' },
@@ -135,6 +136,7 @@ module.exports = {
     { path: 'menu.html', reason: 'Fragment nawigacji, nie samodzielna strona' },
     { path: 'teczka.html', reason: 'Prywatna lokalna Teczka użytkownika, bez treści publicznej' },
     { path: 'podopieczni.html', reason: 'Prywatna zaszyfrowana Teczka podopiecznych (dane dzieci tylko w przeglądarce)' },
+    { path: 'hymny-grup.html', reason: 'Hymny grup – noindex do czasu nagrania pierwszych piosenek (potem przenieść do publicPages)' },
     { path: 'zdrowie.html', reason: 'Prywatna zaszyfrowana kartoteka zdrowia właściciela (Basic Auth, dane tylko w przeglądarce)' },
   ],
   robotsDisallow: [
