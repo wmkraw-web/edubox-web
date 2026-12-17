@@ -18,6 +18,17 @@ const KLUCZE = {
   'kartki-pobranie-klasy': 'Kartki świąteczne – pobrania PDF (klasy 1–3)',
   'kartki-sklep': 'Kartki świąteczne – kliknięcia w płatne pakiety',
   'kartki-laurka': 'Kartki świąteczne – kliknięcia w Laurkę od grupy',
+  'hymn-wejscie': 'Hymny grup – wejścia na stronę',
+  'hymn-wejscie-facebook': 'Hymny grup – wejścia z Facebooka',
+  'hymn-odsluch': 'Hymny grup – odtworzenia piosenki',
+  'hymn-pobranie': 'Hymny grup – pobrania MP3',
+  'hymn-tekst': 'Hymny grup – wydruki tekstu',
+  'hymn-udostepnij': 'Hymny grup – kliknięcia „Udostępnij”',
+  'hymn-zgloszenie': 'Hymny grup – zgłoszenia nowej grupy',
+  'hymn-laurka': 'Hymny grup – kliknięcia w film z imionami dzieci',
+  'quiz-start': 'Quiz „Jakim typem nauczyciela jesteś?” – rozpoczęcia',
+  'quiz-wynik': 'Quiz – ukończenia (wynik)',
+  'quiz-grafika': 'Quiz – pobrania grafiki z wynikiem',
 };
 
 function dzienPL(now) {

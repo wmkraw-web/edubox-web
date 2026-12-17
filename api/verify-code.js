@@ -5,6 +5,7 @@ import { isValidEmail, normalizeEmail, readCoffeeRows, recentCodeFor, issueCoffe
 import { YEAR_CODE_PATTERN, yearCodeUntil, BONUS_CODE_PATTERN, BONUS_SHEETS, bonusUntilFromRows } from './_lib/coffeePlan.js';
 import { KOLEKCJA as LICZNIKI_KOLEKCJA, poprawnyKlucz, commitBody as licznikCommit, zDokumentu as licznikZDokumentu } from './_lib/liczniki.js';
 import { sekret as newsletterSekret, tokenOk as newsletterTokenOk, sprawdzTresc as newsletterSprawdz, zbudujMail as newsletterMail } from './_lib/newsletterMail.js';
+import { KOLEKCJA as HYMN_KOLEKCJA, zgloszenie as hymnZgloszenie, zDokumentu as hymnZDokumentu, pogrupuj as hymnPogrupuj, klucz as hymnKlucz, nazwaGrupy as hymnNazwa, mailGotowe as hymnMail } from './_lib/hymny.js';
 import { KOLEKCJA as NEWSLETTER_KOLEKCJA, STARA_KOLEKCJA as NEWSLETTER_STARA, docId as newsletterDocId, signupData, fromDocument as newsletterFromDocument } from './_lib/newsletter.js';
 import { signedGetUrl, allowedOrigin, isPreviewPath, isUploadPath, sanitizePakiet, toFields, FIRESTORE_DOCS, KATALOG_PATH, DOC_ID } from './_lib/materialy.js';
 
@@ -639,6 +640,89 @@ async function handleCoffeeManual(req, res) {
   }
 }
 
+// ---- Hymny grup (od 18.12.2026) – opis w api/_lib/hymny.js ----
+async function hymnWszystkie(token) {
+  const out = [];
+  let pageToken = '';
+  for (let i = 0; i < 20; i += 1) {
+    const r = await fetch(`${FIRESTORE_DOCS}/${HYMN_KOLEKCJA}?pageSize=300${pageToken ? `&pageToken=${encodeURIComponent(pageToken)}` : ''}`, { headers: { Authorization: `Bearer ${token}` } });
+    if (!r.ok) throw new Error(`Odczyt zgłoszeń: HTTP ${r.status}`);
+    const d = await r.json();
+    out.push(...(d.documents || []).map(hymnZDokumentu));
+    pageToken = d.nextPageToken || '';
+    if (!pageToken) break;
+  }
+  return out;
+}
+
+// Publiczne: „powiadom mnie / zróbcie hymn dla naszej grupy”. Zapis na listę tylko z osobną zgodą (`lista: true`).
+async function handleHymnZglos(req, res) {
+  if (isRateLimited(req, { name: 'hymn', windowMs: 60 * 60 * 1000, max: 8 })) {
+    return res.status(429).json({ error: 'Za dużo zgłoszeń z tej sieci. Spróbuj ponownie za godzinę.' });
+  }
+  const { dane, blad } = hymnZgloszenie(req.body, new Date());
+  if (blad) return res.status(400).json({ error: blad });
+  try {
+    const token = await firestoreToken();
+    const r = await fetch(`${FIRESTORE_DOCS}/${HYMN_KOLEKCJA}`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ fields: toFields(dane) }),
+    });
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    if (dane.email && req.body.lista === true) {
+      const zapis = signupData({ email: dane.email, page: 'hymny-grup.html', zrodlo: 'hymn' }, new Date());
+      if (zapis) await zapiszZapis(token, zapis);
+    }
+  } catch (e) {
+    console.error('hymn-zglos error', e && e.message);
+    return res.status(502).json({ error: 'Nie udało się zapisać zgłoszenia. Spróbuj za chwilę.' });
+  }
+  return res.status(200).json({ ok: true });
+}
+
+// Panel: zgłoszenia pogrupowane po nazwie grupy (bez adresów – tylko ich liczba).
+async function handleHymnZgloszenia(req, res) {
+  if (!checkAdminBasicAuth(req)) return res.status(401).json({ error: 'Niepoprawny login lub hasło.' });
+  try {
+    return res.status(200).json({ ok: true, grupy: hymnPogrupuj(await hymnWszystkie(await firestoreToken())) });
+  } catch (e) {
+    return res.status(502).json({ error: e.message });
+  }
+}
+
+// Panel: hymn nagrany → jeden mail do każdego, kto zostawił adres przy tej nazwie, i usunięcie zgłoszeń.
+async function handleHymnGotowe(req, res) {
+  if (!checkAdminBasicAuth(req)) return res.status(401).json({ error: 'Niepoprawny login lub hasło.' });
+  const nazwa = hymnNazwa(req.body && req.body.nazwa);
+  const slug = String((req.body && req.body.slug) || '').trim();
+  if (!nazwa || !/^[a-z]{2,40}$/.test(slug)) return res.status(400).json({ error: 'Podaj nazwę grupy i slug (małe litery bez ogonków).' });
+  const k = hymnKlucz(req.body.klucz || nazwa);
+  for (const key of ['GMAIL_ADDRESS', 'GMAIL_APP_PASSWORD']) {
+    if (!process.env[key]) return res.status(500).json({ error: `Brak zmiennej ${key} na Vercelu.` });
+  }
+  try {
+    const token = await firestoreToken();
+    const wpisy = (await hymnWszystkie(token)).filter((w) => w.klucz === k);
+    const link = `https://eduboxpro.pl/hymny-grup.html?grupa=${slug}&utm_source=email&utm_medium=hymn-gotowy`;
+    const m = hymnMail(nazwa, link);
+    const transporter = nodemailer.createTransport({ service: 'gmail', auth: { user: process.env.GMAIL_ADDRESS, pass: process.env.GMAIL_APP_PASSWORD } });
+    const wyslane = new Set();
+    let ok = 0; const bledy = [];
+    for (const w of wpisy.slice(0, 40)) {
+      if (w.email && !wyslane.has(w.email)) {
+        wyslane.add(w.email);
+        try { await transporter.sendMail({ from: `"EduBox AI" <${process.env.GMAIL_ADDRESS}>`, to: w.email, subject: m.subject, text: m.text, html: m.html }); ok += 1; }
+        catch (e) { bledy.push(e.message); continue; }
+      }
+      await fetch(`https://firestore.googleapis.com/v1/${w.name}`, { method: 'DELETE', headers: { Authorization: `Bearer ${token}` } });
+    }
+    return res.status(200).json({ ok: true, wyslano: ok, zgloszen: wpisy.length, bledy });
+  } catch (e) {
+    return res.status(502).json({ error: e.message });
+  }
+}
+
 export default async function handler(req, res) {
   if (req.method === 'GET' && req.query && req.query.podglad) {
     return handleMaterialyPreview(req, res);
@@ -651,6 +735,7 @@ export default async function handler(req, res) {
   }
   // Licznik ma własny, luźniejszy limit – wspólny limit kodów (20 / 10 min) blokowałby całą szkołę za jednym IP.
   if (req.body && req.body.action === 'licznik') return handleLicznik(req, res);
+  if (req.body && req.body.action === 'hymn-zglos') return handleHymnZglos(req, res);
 
   // Endpoint sprawdza kody PRO (i, dla akcji materialy-*, chroni pliki płatne) - bez limitu
   // zapytań ktoś mógłby próbować "zgadnąć" PREMIUM_CODE skryptem wysyłającym tysiące prób.
@@ -675,6 +760,8 @@ export default async function handler(req, res) {
   if (action === 'liczniki-lista') return handleLicznikiLista(req, res);
   if (action === 'newsletter-usun') return handleNewsletterUsun(req, res);
   if (action === 'newsletter-wyslij') return handleNewsletterWyslij(req, res);
+  if (action === 'hymn-zgloszenia') return handleHymnZgloszenia(req, res);
+  if (action === 'hymn-gotowe') return handleHymnGotowe(req, res);
 
   // --- Zachowanie domyślne, dokładnie jak dotychczas (menu.html, activatePro) ---
   const { code } = req.body;
