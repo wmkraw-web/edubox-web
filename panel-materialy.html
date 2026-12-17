@@ -27,6 +27,7 @@
     <script src="https://unpkg.com/@phosphor-icons/web"></script>
 
     <script src="/materialy-wspolne.js"></script>
+    <script src="/zmiany.js"></script>
 
     <style>
         body { font-family: 'Inter', sans-serif; background-color: #020617; color: #f8fafc; overflow-x: hidden; margin: 0; padding: 0; }
@@ -738,6 +739,16 @@
                     setStan(s => ({ ...s, status: 'error', blad: e.message }));
                 }
             };
+            const usun = async (email) => {
+                if (!confirm(`Usunąć ${email} z listy mailingowej? Ta osoba nie dostanie już żadnej wiadomości.`)) return;
+                try {
+                    await apiCall(authHeader, 'newsletter-usun', { email });
+                    setStan(s => ({ ...s, lista: s.lista.filter(x => x.email !== email) }));
+                } catch (e) {
+                    if (e.status === 401) { onAuthError(); return; }
+                    alert(e.message);
+                }
+            };
             const csv = () => {
                 const wiersze = [['email', 'data', 'strona', 'zrodlo']].concat(stan.lista.map(x => [x.email, x.createdAt, x.page, x.zrodlo || x.utmSource]));
                 const tekst = wiersze.map(w => w.map(v => `"${String(v || '').replace(/"/g, '""')}"`).join(';')).join('\r\n');
@@ -772,6 +783,7 @@
                                                     <td className="px-3 py-2 text-slate-100 break-all">{x.email}</td>
                                                     <td className="px-3 py-2 text-slate-400 whitespace-nowrap">{String(x.createdAt || '').slice(0, 10)}</td>
                                                     <td className="px-3 py-2 text-slate-500 break-all">{x.page}</td>
+                                                    <td className="px-3 py-2 text-right"><button onClick={() => usun(x.email)} className="text-xs font-bold text-rose-400 hover:text-rose-300">Usuń</button></td>
                                                 </tr>
                                             ))}
                                         </tbody>
@@ -823,6 +835,77 @@
                             </tbody>
                         </table>
                     )}
+                </div>
+            );
+        }
+
+        // Wiadomość do listy (od 18.12.2026, api/_lib/newsletterMail.js): szkic od AI z „Co nowego”, test do siebie,
+        // potem wysyłka paczkami po 5. Bez kliknięcia „Wyślij do wszystkich” nic nie wychodzi. Każdy mail ma link „wypisz mnie”.
+        function WiadomoscDoListy({ authHeader, onAuthError }) {
+            const [temat, setTemat] = useState('');
+            const [tekst, setTekst] = useState('');
+            const [uwagi, setUwagi] = useState('');
+            const [stan, setStan] = useState({ status: 'idle', info: '', blad: '' });
+            const nowosci = () => {
+                const od = new Date(Date.now() - 45 * 864e5).toISOString().slice(0, 10);
+                return (window.CO_NOWEGO || []).filter(x => x.date >= od && x.tag !== 'Poprawka').slice(0, 12)
+                    .map(x => `- ${x.date}: ${x.title} – ${x.description}${x.link ? ` (https://eduboxpro.pl/${x.link})` : ''}`).join('\n');
+            };
+            const szkic = async () => {
+                setStan({ status: 'ai', info: '', blad: '' });
+                const system = 'Piszesz krótkie maile z nowościami EduBox AI (eduboxpro.pl – darmowe narzędzia AI dla nauczycieli przedszkoli i szkół). Ton: koleżanka z pokoju nauczycielskiego – ciepło, konkretnie, bez korpomowy i bez wykrzykników co zdanie. Nie wymyślaj funkcji ani faktów spoza podanej listy. Bez Markdown, bez gwiazdek. Linki pisz pełne (https://...).';
+                const prompt = `Napisz maila do osób zapisanych na listę (zapisały się po darmowy „Bank zwrotów nauczyciela”; obiecaliśmy tylko krótkie wiadomości o nowościach).\n\nNowości z ostatnich tygodni:\n${nowosci() || '(brak wpisów – oprzyj się na uwagach właściciela)'}\n\nUwagi właściciela (najważniejsze, trzymaj się ich): ${uwagi || 'brak'}\n\nZasady: 120–220 słów, 2–4 krótkie akapity, najwyżej 3 nowości (wybierz najciekawsze dla nauczycieli), każda z linkiem. Płatne pakiety najwyżej jednym zdaniem i z dopiskiem, że utrzymują darmowe narzędzia. Na końcu podpis „Witold z EduBox AI”. Nie dodawaj informacji o wypisaniu – stopka dokleja się sama.\n\nOdpowiedz dokładnie w formacie:\nTEMAT: <temat maila, do 70 znaków, bez emotek na początku>\n\n<treść maila>`;
+                try {
+                    const r = await fetch('/api/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ prompt, system, model: 'strong', format: 'text' }) });
+                    const d = await r.json();
+                    if (!r.ok) throw new Error(d.error || `HTTP ${r.status}`);
+                    const m = String(d.text || '').match(/^\s*TEMAT:\s*(.+)\n([\s\S]+)$/);
+                    setTemat(m ? m[1].trim() : '');
+                    setTekst((m ? m[2] : d.text || '').trim());
+                    setStan({ status: 'idle', info: 'Szkic gotowy – przeczytaj i popraw, zanim wyślesz.', blad: '' });
+                } catch (e) { setStan({ status: 'idle', info: '', blad: `Szkic się nie udał: ${e.message}` }); }
+            };
+            const test = async () => {
+                setStan({ status: 'test', info: '', blad: '' });
+                try {
+                    const d = await apiCall(authHeader, 'newsletter-wyslij', { temat, tekst, test: true });
+                    setStan({ status: 'idle', info: `Test wysłany na ${d.do}. Sprawdź, jak wygląda w skrzynce (także na telefonie).`, blad: '' });
+                } catch (e) { if (e.status === 401) { onAuthError(); return; } setStan({ status: 'idle', info: '', blad: e.message }); }
+            };
+            const wszystkim = async () => {
+                setStan({ status: 'send', info: 'Wczytuję listę…', blad: '' });
+                try {
+                    const lista = ((await apiCall(authHeader, 'newsletter-lista', {})).lista || []).map(x => x.email);
+                    if (!lista.length) { setStan({ status: 'idle', info: 'Lista jest pusta.', blad: '' }); return; }
+                    if (!confirm(`Wysłać „${temat}” do ${lista.length} ${lista.length === 1 ? 'osoby' : 'osób'}? Tego nie da się cofnąć.`)) { setStan({ status: 'idle', info: '', blad: '' }); return; }
+                    let ok = 0; const bledy = [];
+                    for (let i = 0; i < lista.length; i += 5) {
+                        setStan({ status: 'send', info: `Wysyłam… ${Math.min(i + 5, lista.length)} / ${lista.length}`, blad: '' });
+                        const d = await apiCall(authHeader, 'newsletter-wyslij', { temat, tekst, emails: lista.slice(i, i + 5) });
+                        (d.wynik || []).forEach(w => (w.ok ? ok++ : bledy.push(`${w.email}: ${w.blad}`)));
+                    }
+                    setStan({ status: 'idle', info: `Wysłano: ${ok} z ${lista.length}.`, blad: bledy.join(' • ') });
+                } catch (e) { if (e.status === 401) { onAuthError(); return; } setStan({ status: 'idle', info: '', blad: e.message }); }
+            };
+            const zajety = stan.status !== 'idle';
+            const gotowe = temat.trim().length >= 5 && tekst.trim().length >= 40;
+            return (
+                <div className="bg-slate-900/60 border border-slate-700 rounded-2xl p-5 mb-6">
+                    <h2 className="text-lg font-black text-white">✉️ Wiadomość do listy mailingowej</h2>
+                    <p className="text-sm text-slate-400 mb-3">Raz na jakiś czas, z nowościami. Najpierw wyślij test do siebie. Każdy mail ma na dole link „Wypisz mnie z listy”.</p>
+                    <label className="block text-xs font-bold text-slate-400 mb-1">Co chcesz przekazać (podpowiedź dla AI, opcjonalnie)</label>
+                    <input value={uwagi} onChange={e => setUwagi(e.target.value)} placeholder="np. Dzień Babci i Dziadka – pakiet w promocji do 31.12; zapowiedź balu karnawałowego" className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white mb-2" />
+                    <button onClick={szkic} disabled={zajety} className="bg-violet-600 hover:bg-violet-500 disabled:opacity-60 text-white font-bold px-4 py-2 rounded-xl text-sm mb-4">{stan.status === 'ai' ? 'Piszę szkic…' : '✨ Napisz szkic z nowości'}</button>
+                    <label className="block text-xs font-bold text-slate-400 mb-1">Temat</label>
+                    <input value={temat} onChange={e => setTemat(e.target.value)} maxLength={120} className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white mb-3" />
+                    <label className="block text-xs font-bold text-slate-400 mb-1">Treść (akapity oddzielaj pustą linią, linki zaczynaj od https://)</label>
+                    <textarea value={tekst} onChange={e => setTekst(e.target.value)} rows={12} className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white mb-3 leading-relaxed" />
+                    <div className="flex flex-wrap gap-2">
+                        <button onClick={test} disabled={zajety || !gotowe} className="bg-slate-700 hover:bg-slate-600 disabled:opacity-50 text-white font-bold px-4 py-2 rounded-xl text-sm">{stan.status === 'test' ? 'Wysyłam test…' : 'Wyślij test do mnie'}</button>
+                        <button onClick={wszystkim} disabled={zajety || !gotowe} className="bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white font-bold px-4 py-2 rounded-xl text-sm">Wyślij do wszystkich z listy</button>
+                    </div>
+                    {stan.info && <p className="text-sm font-bold text-emerald-300 mt-3">{stan.info}</p>}
+                    {stan.blad && <p className="text-sm font-bold text-rose-400 mt-3 break-words">{stan.blad}</p>}
                 </div>
             );
         }
@@ -891,6 +974,7 @@
                             <Liczniki authHeader={authHeader} onAuthError={() => setAuthHeader(null)} />
                             <KodKawaRecznie authHeader={authHeader} onAuthError={() => setAuthHeader(null)} />
                             <ListaMailingowa authHeader={authHeader} onAuthError={() => setAuthHeader(null)} />
+                            <WiadomoscDoListy authHeader={authHeader} onAuthError={() => setAuthHeader(null)} />
                             <PanelMaterialy authHeader={authHeader} onWyloguj={() => setAuthHeader(null)} />
                         </>
                     ) : (

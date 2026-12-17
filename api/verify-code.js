@@ -4,6 +4,7 @@ import nodemailer from 'nodemailer';
 import { isValidEmail, normalizeEmail, readCoffeeRows, recentCodeFor, issueCoffeeCode } from './_lib/coffeeIssue.js';
 import { YEAR_CODE_PATTERN, yearCodeUntil, BONUS_CODE_PATTERN, BONUS_SHEETS, bonusUntilFromRows } from './_lib/coffeePlan.js';
 import { KOLEKCJA as LICZNIKI_KOLEKCJA, poprawnyKlucz, commitBody as licznikCommit, zDokumentu as licznikZDokumentu } from './_lib/liczniki.js';
+import { sekret as newsletterSekret, tokenOk as newsletterTokenOk, sprawdzTresc as newsletterSprawdz, zbudujMail as newsletterMail } from './_lib/newsletterMail.js';
 import { KOLEKCJA as NEWSLETTER_KOLEKCJA, STARA_KOLEKCJA as NEWSLETTER_STARA, docId as newsletterDocId, signupData, fromDocument as newsletterFromDocument } from './_lib/newsletter.js';
 import { signedGetUrl, allowedOrigin, isPreviewPath, isUploadPath, sanitizePakiet, toFields, FIRESTORE_DOCS, KATALOG_PATH, DOC_ID } from './_lib/materialy.js';
 
@@ -520,6 +521,80 @@ async function handleLicznikiLista(req, res) {
   }
 }
 
+// ---- Wysyłka do listy (od 18.12.2026) – opis w api/_lib/newsletterMail.js ----
+function strona(tytul, tresc) {
+  return `<!doctype html><html lang="pl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>${tytul}</title></head>` +
+    `<body style="font-family:Arial,sans-serif;background:#f5f6fb;color:#1f2937;padding:40px 16px"><div style="max-width:480px;margin:0 auto;background:#fff;border-radius:14px;padding:28px;text-align:center">` +
+    `<h1 style="font-size:20px">${tytul}</h1><p style="line-height:1.5">${tresc}</p><p><a href="https://eduboxpro.pl/" style="color:#4f46e5">eduboxpro.pl</a></p></div></body></html>`;
+}
+
+// GET ?wypisz=<docId>&t=<token> – jedno kliknięcie z maila, bez logowania.
+async function handleNewsletterWypisz(req, res) {
+  res.setHeader('Content-Type', 'text/html; charset=utf-8');
+  res.setHeader('Cache-Control', 'no-store');
+  const id = String(req.query.wypisz || ''), t = String(req.query.t || '');
+  try {
+    if (!newsletterTokenOk(id, t, newsletterSekret(process.env.FIREBASE_SERVICE_ACCOUNT_KEY))) {
+      return res.status(400).send(strona('Nieprawidłowy link', 'Ten link do wypisania jest niepełny albo uszkodzony. Odpisz na dowolną naszą wiadomość słowem „wypisz” – usuniemy adres ręcznie.'));
+    }
+    const r = await fetch(`${FIRESTORE_DOCS}/${NEWSLETTER_KOLEKCJA}/${id}`, { method: 'DELETE', headers: { Authorization: `Bearer ${await firestoreToken()}` } });
+    if (!r.ok && r.status !== 404) throw new Error(`HTTP ${r.status}`);
+    return res.status(200).send(strona('Wypisano z listy', 'Twój adres został usunięty z listy EduBox AI. Nie dostaniesz od nas więcej wiadomości. Dziękujemy, że byłaś / byłeś z nami!'));
+  } catch (e) {
+    console.error('newsletter-wypisz error', e && e.message);
+    return res.status(500).send(strona('Coś poszło nie tak', 'Nie udało się wypisać. Spróbuj jeszcze raz za chwilę albo odpisz na naszą wiadomość słowem „wypisz”.'));
+  }
+}
+
+// Panel: usunięcie jednego adresu (np. własnych adresów testowych).
+async function handleNewsletterUsun(req, res) {
+  if (!checkAdminBasicAuth(req)) return res.status(401).json({ error: 'Niepoprawny login lub hasło.' });
+  const dane = signupData({ email: req.body && req.body.email }, new Date());
+  if (!dane) return res.status(400).json({ error: 'Niepoprawny adres.' });
+  try {
+    const r = await fetch(`${FIRESTORE_DOCS}/${NEWSLETTER_KOLEKCJA}/${newsletterDocId(dane.email)}`, { method: 'DELETE', headers: { Authorization: `Bearer ${await firestoreToken()}` } });
+    if (!r.ok && r.status !== 404) throw new Error(`HTTP ${r.status}`);
+    return res.status(200).json({ ok: true });
+  } catch (e) {
+    return res.status(502).json({ error: `Nie udało się usunąć: ${e.message}` });
+  }
+}
+
+// Panel: wysyłka. `test: true` = tylko do właściciela. Inaczej najwyżej 5 adresów na zapytanie
+// (panel wysyła paczkami), każdy adres musi być na liście – panel nie może wysłać do obcych.
+async function handleNewsletterWyslij(req, res) {
+  if (!checkAdminBasicAuth(req)) return res.status(401).json({ error: 'Niepoprawny login lub hasło.' });
+  const { temat, tekst, test } = req.body || {};
+  const blad = newsletterSprawdz(temat, tekst);
+  if (blad) return res.status(400).json({ error: blad });
+  for (const key of ['GMAIL_ADDRESS', 'GMAIL_APP_PASSWORD', 'FIREBASE_SERVICE_ACCOUNT_KEY']) {
+    if (!process.env[key]) return res.status(500).json({ error: `Brak zmiennej środowiskowej ${key} na Vercelu.` });
+  }
+  const secret = newsletterSekret(process.env.FIREBASE_SERVICE_ACCOUNT_KEY);
+  const transporter = nodemailer.createTransport({ service: 'gmail', auth: { user: process.env.GMAIL_ADDRESS, pass: process.env.GMAIL_APP_PASSWORD } });
+  const from = `"EduBox AI" <${process.env.GMAIL_ADDRESS}>`;
+  const wyslij = async (email) => {
+    const m = newsletterMail({ temat, tekst, docId: newsletterDocId(email), secret });
+    await transporter.sendMail({ from, to: email, subject: m.subject, text: m.text, html: m.html, headers: m.headers });
+  };
+  if (test) {
+    try { await wyslij(process.env.GMAIL_ADDRESS); return res.status(200).json({ ok: true, wyslano: 1, do: process.env.GMAIL_ADDRESS }); }
+    catch (e) { return res.status(502).json({ error: `Nie udało się wysłać testu: ${e.message}` }); }
+  }
+  const adresy = Array.isArray(req.body.emails) ? req.body.emails.slice(0, 5) : [];
+  const token = await firestoreToken();
+  const wynik = [];
+  for (const surowy of adresy) {
+    const dane = signupData({ email: surowy }, new Date());
+    if (!dane) { wynik.push({ email: String(surowy).slice(0, 80), ok: false, blad: 'zły adres' }); continue; }
+    const jest = await fetch(`${FIRESTORE_DOCS}/${NEWSLETTER_KOLEKCJA}/${newsletterDocId(dane.email)}`, { headers: { Authorization: `Bearer ${token}` } });
+    if (!jest.ok) { wynik.push({ email: dane.email, ok: false, blad: 'nie ma na liście' }); continue; }
+    try { await wyslij(dane.email); wynik.push({ email: dane.email, ok: true }); }
+    catch (e) { wynik.push({ email: dane.email, ok: false, blad: e.message }); }
+  }
+  return res.status(200).json({ ok: true, wynik });
+}
+
 // Ręczne wydanie kodu PRO za kawę z panelu (od 15.12.2026) – gdy automat (api/coffee-check.js) nie
 // obsłużył wpłaty. Tylko po zalogowaniu (Basic Auth panelu). Bez `force` nie wydaje drugiego kodu osobie,
 // która dostała kod w ostatnich 48 h – zwraca wtedy istniejący kod (409), żeby nie mnożyć kodów.
@@ -568,6 +643,9 @@ export default async function handler(req, res) {
   if (req.method === 'GET' && req.query && req.query.podglad) {
     return handleMaterialyPreview(req, res);
   }
+  if (req.method === 'GET' && req.query && req.query.wypisz) {
+    return handleNewsletterWypisz(req, res);
+  }
   if (req.method !== 'POST') {
     return res.status(405).json({ message: 'Metoda niedozwolona' });
   }
@@ -595,6 +673,8 @@ export default async function handler(req, res) {
   if (action === 'newsletter-lista') return handleNewsletterLista(req, res);
   if (action === 'coffee-manual') return handleCoffeeManual(req, res);
   if (action === 'liczniki-lista') return handleLicznikiLista(req, res);
+  if (action === 'newsletter-usun') return handleNewsletterUsun(req, res);
+  if (action === 'newsletter-wyslij') return handleNewsletterWyslij(req, res);
 
   // --- Zachowanie domyślne, dokładnie jak dotychczas (menu.html, activatePro) ---
   const { code } = req.body;
