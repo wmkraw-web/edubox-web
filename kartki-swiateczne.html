@@ -113,12 +113,26 @@
     </section>
   </main>
   <script>
+    // Licznik bez ciasteczek (api/_lib/liczniki.js): tylko „+1” dla klucza, bez danych osoby. GA liczy tylko tych, którzy przyjęli cookies.
+    function licz(klucz) {
+      try {
+        var dane = JSON.stringify({ action: 'licznik', klucz: klucz });
+        if (navigator.sendBeacon) navigator.sendBeacon('/api/verify-code', new Blob([dane], { type: 'application/json' }));
+        else fetch('/api/verify-code', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: dane, keepalive: true });
+      } catch (e) {}
+    }
+    licz('kartki-wejscie');
+    if (/utm_source=facebook/.test(location.search) || /facebook\.com|fb\.com/.test(document.referrer)) licz('kartki-wejscie-facebook');
     // pobranie = zdarzenie GA (wersja pakietu); każdy płatny pakiet ma swoją datę końca (data-do), ramka znika, gdy nie zostanie żaden
     document.querySelectorAll('a.dl').forEach(function (a) {
-      a.addEventListener('click', function () { try { gtag('event', 'kartki_download', { wersja: a.dataset.wersja }); } catch (e) {} });
+      a.addEventListener('click', function () {
+        licz(a.dataset.wersja === 'klasy-1-3' ? 'kartki-pobranie-klasy' : 'kartki-pobranie-przedszkole');
+        try { gtag('event', 'kartki_download', { wersja: a.dataset.wersja }); } catch (e) {}
+      });
     });
+    document.querySelectorAll('a.laurka').forEach(function (a) { a.addEventListener('click', function () { licz('kartki-laurka'); }); });
     document.querySelectorAll('a.sklep').forEach(function (a) {
-      a.addEventListener('click', function () { try { gtag('event', 'sklep_click', { produkt: a.dataset.produkt, miejsce: 'kartki-swiateczne' }); } catch (e) {} });
+      a.addEventListener('click', function () { licz('kartki-sklep'); try { gtag('event', 'sklep_click', { produkt: a.dataset.produkt, miejsce: 'kartki-swiateczne' }); } catch (e) {} });
     });
     var teraz = new Date(), widoczne = 0;
     document.querySelectorAll('a.sklep').forEach(function (a) {

@@ -3,6 +3,7 @@ import { isRateLimited } from './_lib/rateLimit.js';
 import nodemailer from 'nodemailer';
 import { isValidEmail, normalizeEmail, readCoffeeRows, recentCodeFor, issueCoffeeCode } from './_lib/coffeeIssue.js';
 import { YEAR_CODE_PATTERN, yearCodeUntil, BONUS_CODE_PATTERN, BONUS_SHEETS, bonusUntilFromRows } from './_lib/coffeePlan.js';
+import { KOLEKCJA as LICZNIKI_KOLEKCJA, poprawnyKlucz, commitBody as licznikCommit, zDokumentu as licznikZDokumentu } from './_lib/liczniki.js';
 import { KOLEKCJA as NEWSLETTER_KOLEKCJA, STARA_KOLEKCJA as NEWSLETTER_STARA, docId as newsletterDocId, signupData, fromDocument as newsletterFromDocument } from './_lib/newsletter.js';
 import { signedGetUrl, allowedOrigin, isPreviewPath, isUploadPath, sanitizePakiet, toFields, FIRESTORE_DOCS, KATALOG_PATH, DOC_ID } from './_lib/materialy.js';
 
@@ -485,6 +486,40 @@ async function handleNewsletterLista(req, res) {
   }
 }
 
+// ---- Liczniki bez ciasteczek (od 18.12.2026) – opis w api/_lib/liczniki.js ----
+// Publiczne +1 (wejście / pobranie). Odpowiedź zawsze 204 – strona nie czeka na wynik i nic nie pokazuje.
+async function handleLicznik(req, res) {
+  const klucz = poprawnyKlucz(req.body && req.body.klucz);
+  if (!klucz) return res.status(400).json({ error: 'Nieznany licznik.' });
+  if (isRateLimited(req, { name: 'licznik', windowMs: 10 * 60 * 1000, max: 30 })) return res.status(204).end();
+  try {
+    const docs = FIRESTORE_DOCS.replace('https://firestore.googleapis.com/v1/', '');
+    const r = await fetch(`${FIRESTORE_DOCS}:commit`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${await firestoreToken()}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify(licznikCommit(docs, klucz, new Date())),
+    });
+    if (!r.ok) console.error('licznik firestore error', r.status);
+  } catch (e) {
+    console.error('licznik error', e && e.message);
+  }
+  return res.status(204).end();
+}
+
+// Panel (Basic Auth): stan wszystkich liczników.
+async function handleLicznikiLista(req, res) {
+  if (!checkAdminBasicAuth(req)) return res.status(401).json({ error: 'Niepoprawny login lub hasło.' });
+  try {
+    const r = await fetch(`${FIRESTORE_DOCS}/${LICZNIKI_KOLEKCJA}?pageSize=100`, { headers: { Authorization: `Bearer ${await firestoreToken()}` } });
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    const d = await r.json();
+    return res.status(200).json({ ok: true, liczniki: (d.documents || []).map(licznikZDokumentu) });
+  } catch (e) {
+    console.error('liczniki-lista error', e && e.message);
+    return res.status(502).json({ error: `Nie udało się odczytać liczników: ${e.message}` });
+  }
+}
+
 // Ręczne wydanie kodu PRO za kawę z panelu (od 15.12.2026) – gdy automat (api/coffee-check.js) nie
 // obsłużył wpłaty. Tylko po zalogowaniu (Basic Auth panelu). Bez `force` nie wydaje drugiego kodu osobie,
 // która dostała kod w ostatnich 48 h – zwraca wtedy istniejący kod (409), żeby nie mnożyć kodów.
@@ -536,6 +571,8 @@ export default async function handler(req, res) {
   if (req.method !== 'POST') {
     return res.status(405).json({ message: 'Metoda niedozwolona' });
   }
+  // Licznik ma własny, luźniejszy limit – wspólny limit kodów (20 / 10 min) blokowałby całą szkołę za jednym IP.
+  if (req.body && req.body.action === 'licznik') return handleLicznik(req, res);
 
   // Endpoint sprawdza kody PRO (i, dla akcji materialy-*, chroni pliki płatne) - bez limitu
   // zapytań ktoś mógłby próbować "zgadnąć" PREMIUM_CODE skryptem wysyłającym tysiące prób.
@@ -557,6 +594,7 @@ export default async function handler(req, res) {
   if (action === 'newsletter-zapisz') return handleNewsletterZapisz(req, res);
   if (action === 'newsletter-lista') return handleNewsletterLista(req, res);
   if (action === 'coffee-manual') return handleCoffeeManual(req, res);
+  if (action === 'liczniki-lista') return handleLicznikiLista(req, res);
 
   // --- Zachowanie domyślne, dokładnie jak dotychczas (menu.html, activatePro) ---
   const { code } = req.body;

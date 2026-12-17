@@ -784,6 +784,49 @@
             );
         }
 
+        // Liczniki bez ciasteczek (od 18.12.2026, api/_lib/liczniki.js): wejścia i pobrania darmowych materiałów,
+        // liczone niezależnie od zgody na cookies (GA widzi tylko część ruchu z telefonów).
+        function Liczniki({ authHeader, onAuthError }) {
+            const [stan, setStan] = useState({ status: 'idle', liczniki: [], blad: '' });
+            const wczytaj = async () => {
+                setStan(s => ({ ...s, status: 'loading', blad: '' }));
+                try {
+                    const d = await apiCall(authHeader, 'liczniki-lista', {});
+                    setStan({ status: 'done', liczniki: d.liczniki || [], blad: '' });
+                } catch (e) {
+                    if (e.status === 401) { onAuthError(); return; }
+                    setStan(s => ({ ...s, status: 'error', blad: e.message }));
+                }
+            };
+            useEffect(() => { wczytaj(); }, []);
+            return (
+                <div className="bg-slate-900/60 border border-slate-700 rounded-2xl p-5 mb-6">
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                        <div>
+                            <h2 className="text-lg font-black text-white">📈 Wejścia i pobrania (bez ciasteczek)</h2>
+                            <p className="text-sm text-slate-400">Liczone od 18.12.2026 – każde wejście i każde kliknięcie „Pobierz”, także u osób bez zgody na cookies.</p>
+                        </div>
+                        <button onClick={wczytaj} disabled={stan.status === 'loading'} className="bg-indigo-600 hover:bg-indigo-500 disabled:opacity-60 text-white font-bold px-4 py-2 rounded-xl text-sm">{stan.status === 'loading' ? 'Wczytuję…' : 'Odśwież'}</button>
+                    </div>
+                    {stan.status === 'error' && <p className="text-sm font-bold text-rose-400 mt-3">{stan.blad}</p>}
+                    {stan.status === 'done' && stan.liczniki.length === 0 && <p className="text-sm text-slate-400 mt-3">Na razie zero – nikt jeszcze nie wszedł od chwili włączenia licznika.</p>}
+                    {stan.status === 'done' && stan.liczniki.length > 0 && (
+                        <table className="w-full text-sm text-left mt-4">
+                            <tbody>
+                                {stan.liczniki.map(x => (
+                                    <tr key={x.klucz} className="border-b border-slate-800 last:border-0 align-top">
+                                        <td className="px-3 py-2 text-slate-100">{x.opis}</td>
+                                        <td className="px-3 py-2 text-white font-black text-lg whitespace-nowrap">{x.razem}</td>
+                                        <td className="px-3 py-2 text-slate-400 text-xs">{x.dni.slice(0, 7).map(d => `${d.dzien.slice(8, 10)}.${d.dzien.slice(5, 7)}: ${d.ile}`).join(' · ')}</td>
+                                    </tr>
+                                ))}
+                            </tbody>
+                        </table>
+                    )}
+                </div>
+            );
+        }
+
         // Ręczne wydanie kodu PRO za kawę (od 15.12.2026) – gdy automat nie obsłużył wpłaty z Buycoffee.
         // Serwer (api/verify-code.js, akcja coffee-manual) zapisuje kod w arkuszu Coffee_Codes i wysyła go mailem.
         function KodKawaRecznie({ authHeader, onAuthError }) {
@@ -845,6 +888,7 @@
                                     Pliki wgrywasz i usuwasz przez chroniony serwer (dane logowania nie są nigdzie zapisywane, znikają po zamknięciu karty). Wszystko co tu zapiszesz od razu pojawia się w publicznym katalogu.
                                 </p>
                             </div>
+                            <Liczniki authHeader={authHeader} onAuthError={() => setAuthHeader(null)} />
                             <KodKawaRecznie authHeader={authHeader} onAuthError={() => setAuthHeader(null)} />
                             <ListaMailingowa authHeader={authHeader} onAuthError={() => setAuthHeader(null)} />
                             <PanelMaterialy authHeader={authHeader} onWyloguj={() => setAuthHeader(null)} />
