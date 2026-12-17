@@ -330,7 +330,7 @@ prezentem jest właśnie ten PDF (z linkiem do wzoru Word w `edudruki.html`), a 
 (`PREZENTY`/`prezentBox` w `generate-wzory.js`, źródło zapisu `wzory-opinie`); pozostałe strony mają ogólny bank na dole.
 Przez 16–29.11.2026 ogólny bank dał 1 zapis. Formularz jest na stronie głównej (`#lista`) i na każdej stronie `*-przyklady.html` (zwykły `fetch`, bez
 Firebase); po zapisie pokazuje się przycisk pobrania, zdarzenie GA `newsletter_signup` (`signup_place`).
-**Wysyłki do listy jeszcze nie ma** – adresy tylko się zbierają.
+**Wysyłka do listy (od 18.12.2026, `api/_lib/newsletterMail.js`, testy `newsletterMail.test.js`):** tylko ręcznie z panelu – karta „✉️ Wiadomość do listy”: szkic od AI z `zmiany.js` (ostatnie 45 dni, bez poprawek) + uwagi właściciela, test do `GMAIL_ADDRESS`, potem `confirm` i wysyłka paczkami po 5 (akcja `newsletter-wyslij`, Basic Auth; każdy adres musi być w kolekcji). Gmail SMTP (`GMAIL_ADDRESS`/`GMAIL_APP_PASSWORD`), tekst + HTML, nagłówek `List-Unsubscribe`. **Link wypisania bez adresu w URL:** `GET /api/verify-code?wypisz=<docId>&t=<HMAC>` usuwa dokument i pokazuje stronę „Wypisano”; klucz HMAC wyprowadzony z `FIREBASE_SERVICE_ACCOUNT_KEY` (zmiana klucza = stare linki przestają działać). Panel ma też „Usuń” przy każdym adresie (akcja `newsletter-usun`). Zasada z formularza („tylko krótka wiadomość, gdy pojawi się coś nowego”): nowości EduBoxa, rzadko; usługi zyczeniazimieniem.pl najwyżej jednym zdaniem, nigdy osobna reklama.
 
 **Nawigacja oparta na potrzebach:** `apps.js` przechowuje również `JOURNEYS`
 (gotowe ścieżki NOVY z 2–3 klikalnymi kafelkami), `CENTERS` (cztery publiczne
