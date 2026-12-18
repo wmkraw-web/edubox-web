@@ -969,6 +969,14 @@ więc gpt-6.1 (~30 s) z zasadą „tylko prawdziwe tytuły z autorem albo rokiem
 (`[data powrotu]`, sekretariat). Narzędzia prywatne: posty Ewy i scenariusze Ani na balanced; Ania nie czyta adresu
 „…html?mode=…” – link do opisu filmu jest w panelu z przyciskiem Kopiuj.
 
+**Kreator Ikon (`kreator-ikon.html`, od 18.12.2026):** przeniesiony z osobnego projektu `kreator-ikon.vercel.app`
+(repo wmkraw-web/kreator-ikon) – tamten miał własną funkcję fal.ai BEZ żadnego limitu, a generator AI blokował tylko
+kod „premium” wpisany jawnie w stronę. Teraz rysuje przez wspólny `/api/generate` (`size: '1024x1024'`, limit 25/10 min
+na IP), prompt z tematu i stylu (`STYLE_PROMPTS`/`buildIconPrompt`) składa przeglądarka, darmowa grafika AI jak wszędzie
+(1 na start, liczona po udanym obrazku – wzorzec EduGeneratora), kod PRO przez `verifyPremiumCode`. Ikona z emoji bez AI
+i bez limitu. Obrazek z fal.media wczytuje `<img crossOrigin>` + canvas (nie `fetch` – CSP). „Magiczna gumka” zalewa
+białe tło od krawędzi i przycina do obrysu; .ICO ma 7 rozmiarów (16–256 px). Stary adres przekierowuje tutaj.
+
 **EduGenerator 2 (25.10.2026, decyzja właściciela):** kreator 4 kroków (Okazja → Treść → Wygląd → Drukuj) zamiast
 zakładek „Teksty/Grafika/AI/Szlify”. Dyplom (`Diploma`) ma STAŁY rozmiar A4 w px (`PAGE`: 1122 × 793 / 793 × 1122)
 i tylko skalujemy go na ekranie (`ScaledPreview`) – podgląd, wydruk (`.eg-print`, każda osoba na osobnej kartce),

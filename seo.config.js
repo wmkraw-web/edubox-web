@@ -116,6 +116,7 @@ module.exports = {
     { path: 'eduzastepstwo.html' },
     { path: 'magiccolor.html' },
     { path: 'magicletters.html' },
+    { path: 'kreator-ikon.html' },
     { path: 'studio.html' },
     {
       path: 'materialy.html',
