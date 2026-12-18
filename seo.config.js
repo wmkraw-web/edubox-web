@@ -86,6 +86,7 @@ module.exports = {
     { path: 'opinia-o-uczniu-do-sadu-przyklady.html', changefreq: 'monthly', priority: '0.8', ogType: 'article' },
     { path: 'kartki-swiateczne.html', changefreq: 'weekly', priority: '0.8' },
     { path: 'quiz-nauczyciel.html', changefreq: 'monthly', priority: '0.7' },
+    { path: 'styczniowe-okienka.html', changefreq: 'daily', priority: '0.8' },
     { path: 'sprawozdanie-nauczyciela-przedszkola-przyklady.html', changefreq: 'monthly', priority: '0.8', ogType: 'article' },
     { path: 'sprawozdanie-pedagoga-szkolnego-przyklady.html', changefreq: 'monthly', priority: '0.8', ogType: 'article' },
     { path: 'sprawozdanie-logopedy-przyklady.html', changefreq: 'monthly', priority: '0.8', ogType: 'article' },

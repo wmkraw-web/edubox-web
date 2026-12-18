@@ -29,6 +29,12 @@ const KLUCZE = {
   'quiz-start': 'Quiz „Jakim typem nauczyciela jesteś?” – rozpoczęcia',
   'quiz-wynik': 'Quiz – ukończenia (wynik)',
   'quiz-grafika': 'Quiz – pobrania grafiki z wynikiem',
+  'okienka-wejscie': 'Styczniowe okienka – wejścia na stronę',
+  'okienka-wejscie-facebook': 'Styczniowe okienka – wejścia z Facebooka',
+  'okienka-pobranie': 'Styczniowe okienka – pobrania pojedynczych kart',
+  'okienka-komplet': 'Styczniowe okienka – pobrania kompletu',
+  'okienka-zapis': 'Styczniowe okienka – zapisy na listę',
+  'okienka-sklep': 'Styczniowe okienka – kliknięcia w pakiet Dzień Babci i Dziadka',
 };
 
 function dzienPL(now) {
