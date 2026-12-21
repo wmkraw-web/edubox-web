@@ -17,9 +17,9 @@ test('kwoty z maila Buycoffee (przecinek, kropka, spacje)', () => {
     assert.strictEqual(parseAmountPLN(undefined), 0);
 });
 
-test('drobna kawa = 7 dni, od 49 zł = rok', () => {
-    assert.deepStrictEqual(planForAmount('5,00'), { prefix: 'KAWA', days: 7, label: '7 dni' });
-    assert.strictEqual(planForAmount('48,99').days, 7);
+test('drobna kawa = 30 dni, od 49 zł = rok', () => {
+    assert.deepStrictEqual(planForAmount('5,00'), { prefix: 'KAWA', days: 30, label: '30 dni' });
+    assert.strictEqual(planForAmount('48,99').days, 30);
     assert.strictEqual(planForAmount('49,00').days, 365);
     assert.strictEqual(planForAmount('100').prefix, 'ROK');
 });
@@ -69,8 +69,8 @@ test('koniec dostępu = dzień użycia + 7 o północy UTC (jak w przeglądarce)
     assert.strictEqual(bonusCodeUntil('used', undefined), null);
 });
 
-test('aktywowany kod kawowy działa przy pobieraniu (nie pyta Make drugi raz)', () => {
-    assert.strictEqual(bonusUntilFromRows(COFFEE, 'KAWA-AAAA1111', NOW), '2026-10-28T00:00:00.000Z');
+test('aktywowany kod kawowy działa przy pobieraniu (nie pyta Make drugi raz) – kawa 30 dni', () => {
+    assert.strictEqual(bonusUntilFromRows(COFFEE, 'KAWA-AAAA1111', NOW), '2026-11-20T00:00:00.000Z');
 });
 
 test('nieaktywowany kod NIE daje pobierania (i niczego nie zużywa)', () => {
@@ -80,7 +80,7 @@ test('nieaktywowany kod NIE daje pobierania (i niczego nie zużywa)', () => {
 
 test('wygasły kod nie działa', () => {
     assert.strictEqual(bonusUntilFromRows(COFFEE, 'KAWA-CCC3333', NOW), null);
-    assert.strictEqual(bonusUntilFromRows(COFFEE, 'KAWA-AAAA1111', Date.parse('2026-10-28T00:00:01Z')), null);
+    assert.strictEqual(bonusUntilFromRows(COFFEE, 'KAWA-AAAA1111', Date.parse('2026-11-20T00:00:01Z')), null);
 });
 
 test('kod polecający czyta swoje kolumny (status C, data użycia E)', () => {

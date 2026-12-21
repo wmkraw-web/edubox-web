@@ -1,5 +1,5 @@
 // Plan podziękowania za wsparcie z Buycoffee.to (czysta funkcja – testy w coffeePlan.test.js).
-// Drobna „kawa” = kod PRO na 7 dni (aktywacja w Make, scenariusz Coffee-Verify; przy pobieraniu
+// Drobna „kawa” = kod PRO na 30 dni (do 21.12.2026: 7 dni) (aktywacja w Make, scenariusz Coffee-Verify; przy pobieraniu
 // z Bazy Materiałów sprawdzany już bez Make – bonusUntilFromRows poniżej).
 // Wpłata od 49 zł = kod ROK-… ważny 365 dni od zakupu, sprawdzany bezpośrednio w arkuszu
 // Coffee_Codes przez api/verify-code.js.
@@ -15,7 +15,7 @@ function parseAmountPLN(amount) {
 function planForAmount(amount) {
     return parseAmountPLN(amount) >= YEAR_PLAN_MIN_PLN
         ? { prefix: 'ROK', days: 365, label: '12 miesięcy' }
-        : { prefix: 'KAWA', days: 7, label: '7 dni' };
+        : { prefix: 'KAWA', days: 30, label: '30 dni' };
 }
 
 // Data wygaśnięcia kodu rocznego liczona od chwili wygenerowania (kolumna F arkusza, ISO).
@@ -31,11 +31,11 @@ const YEAR_CODE_PATTERN = /^ROK-[0-9A-F]{8}$/;
 // w formacie „YYYY-MM-DD HH:mm”. Przy POBIERANIU z Bazy Materiałów nie wolno pytać Make drugi raz – kod
 // jest już „used”, więc Make odpowiada „nieważny” (realny błąd do 21.10.2026: kto odblokował PRO kawą
 // albo poleceniem, nie mógł pobrać żadnego pakietu). Dlatego pobieranie czyta arkusz bez zapisu.
-const BONUS_DAYS = 7;
+const BONUS_DAYS = 7; // polecenia (EDU-); kawa (KAWA-) ma 30 dni – patrz BONUS_SHEETS.days
 const BONUS_CODE_PATTERN = /^(KAWA|EDU)-[0-9A-Z]{4,16}$/;
 const BONUS_SHEETS = {
-    KAWA: { range: 'Coffee_Codes!A:G', status: 4, usedAt: 6 },
-    EDU: { range: 'Referral_Codes!A:E', status: 2, usedAt: 4 },
+    KAWA: { range: 'Coffee_Codes!A:G', status: 4, usedAt: 6, days: 30 }, // od 21.12.2026 (Make Coffee-Verify: addDays 30)
+    EDU: { range: 'Referral_Codes!A:E', status: 2, usedAt: 4, days: BONUS_DAYS },
 };
 
 // Koniec dostępu tak samo jak w przeglądarce: Make zwraca „until” jako samą datę (dzień użycia + 7),
@@ -54,7 +54,7 @@ function bonusUntilFromRows(rows, normalizedCode, now = Date.now()) {
     const sheet = BONUS_SHEETS[prefix];
     if (!sheet || !BONUS_CODE_PATTERN.test(normalizedCode)) return null;
     const row = (rows || []).find(r => String((r && r[0]) || '').trim().toUpperCase() === normalizedCode);
-    const until = row ? bonusCodeUntil(row[sheet.status], row[sheet.usedAt]) : null;
+    const until = row ? bonusCodeUntil(row[sheet.status], row[sheet.usedAt], sheet.days) : null;
     return until && Date.parse(until) > now ? until : null;
 }
 

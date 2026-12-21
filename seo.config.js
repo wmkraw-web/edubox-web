@@ -138,6 +138,7 @@ module.exports = {
     { path: 'menu.html', reason: 'Fragment nawigacji, nie samodzielna strona' },
     { path: 'teczka.html', reason: 'Prywatna lokalna Teczka użytkownika, bez treści publicznej' },
     { path: 'podopieczni.html', reason: 'Prywatna zaszyfrowana Teczka podopiecznych (dane dzieci tylko w przeglądarce)' },
+    { path: 'swieta.html', reason: 'Życzenia świąteczne z filmem – link tylko z maili i postów (sezonowa)' },
     { path: 'hymny-grup.html', reason: 'Hymny grup – noindex do czasu nagrania pierwszych piosenek (potem przenieść do publicPages)' },
     { path: 'zdrowie.html', reason: 'Prywatna zaszyfrowana kartoteka zdrowia właściciela (Basic Auth, dane tylko w przeglądarce)' },
   ],

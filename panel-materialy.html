@@ -888,6 +888,79 @@
             );
         }
 
+        // Gotowe teksty życzeń świątecznych 2026 (do 27.12) – do poprawienia przed wysyłką.
+        const ZYCZENIA = {"listaTemat": "Wesołych Świąt od EduBox 🎄 + prezent na styczeń", "lista": "Krótko, bo święta tuż-tuż.\n\nDziękuję, że jesteście z EduBoxem. Na koniec roku nagrałem dla Was małe życzenia z piosenką – to tylko 40 sekund:\nhttps://eduboxpro.pl/swieta\n\nA na powrót do przedszkola i szkoły mam prezent: Styczniowe okienka – 19 zimowych kart pracy dla dzieci 4–7 lat, po jednej na każdy dzień szkolny stycznia. Kolorowanki, labirynty, szlaczki i laurka na Dzień Babci i Dziadka. Za darmo:\nhttps://eduboxpro.pl/okienka\n\nSpokojnych, ciepłych Świąt i dobrego odpoczynku!\n\nWitold z EduBox AI", "kawaTemat": "Wesołych Świąt – i dziękuję za Twoją kawę 🎄", "kawa": "Twoja kawa dla EduBox AI naprawdę pomogła. Chciałem po prostu podziękować – osobiście, bez żadnej reklamy.\n\nTo dzięki takim osobom ponad 60 narzędzi dla nauczycieli może zostać darmowych. Dla mnie, jako jednej osoby, która to wszystko prowadzi, to naprawdę dużo znaczy.\n\nNagrałem małe życzenia z piosenką – to tylko 40 sekund:\nhttps://eduboxpro.pl/swieta\n\nI mały prezent na styczeń: komplet 19 zimowych kart pracy dla dzieci (kolorowanki, labirynty, laurka na Dzień Babci i Dziadka):\nhttps://eduboxpro.pl/pobierz/okienka/styczniowe-okienka-komplet.pdf\n\nSpokojnych, ciepłych Świąt i dużo odpoczynku!\n\nWitold z EduBox AI"};
+
+        // Jednorazowa wiadomość do osób, które postawiły kawę (od 21.12.2026, akcje kawa-lista / kawa-wyslij).
+        // Adresy z arkusza wpłat – nie są listą mailingową; powitanie z imieniem i dopisek o jednorazowości dokleja serwer.
+        function WiadomoscDoWspierajacych({ authHeader, onAuthError }) {
+            const [lista, setLista] = useState(null);
+            const [zazn, setZazn] = useState({});
+            const [temat, setTemat] = useState(new Date() < new Date('2026-12-28T00:00:00') ? ZYCZENIA.kawaTemat : '');
+            const [tekst, setTekst] = useState(new Date() < new Date('2026-12-28T00:00:00') ? ZYCZENIA.kawa : '');
+            const [stan, setStan] = useState({ status: 'idle', info: '', blad: '' });
+            const wczytaj = async () => {
+                setStan({ status: 'load', info: '', blad: '' });
+                try {
+                    const d = await apiCall(authHeader, 'kawa-lista', {});
+                    setLista(d.lista || []); setZazn(Object.fromEntries((d.lista || []).map(x => [x.email, true])));
+                    setStan({ status: 'idle', info: '', blad: '' });
+                } catch (e) { if (e.status === 401) { onAuthError(); return; } setStan({ status: 'idle', info: '', blad: e.message }); }
+            };
+            const test = async () => {
+                setStan({ status: 'test', info: '', blad: '' });
+                try { const d = await apiCall(authHeader, 'kawa-wyslij', { temat, tekst, test: true }); setStan({ status: 'idle', info: `Test wysłany na ${d.do} (z przykładowym imieniem).`, blad: '' }); }
+                catch (e) { if (e.status === 401) { onAuthError(); return; } setStan({ status: 'idle', info: '', blad: e.message }); }
+            };
+            const wyslij = async () => {
+                const adresy = (lista || []).filter(x => zazn[x.email]).map(x => x.email);
+                if (!adresy.length) return;
+                if (!confirm(`Wysłać „${temat}” do ${adresy.length} ${adresy.length === 1 ? 'osoby' : 'osób'}, które postawiły kawę? Tego nie da się cofnąć.`)) return;
+                let ok = 0; const bledy = [];
+                try {
+                    for (let i = 0; i < adresy.length; i += 5) {
+                        setStan({ status: 'send', info: `Wysyłam… ${Math.min(i + 5, adresy.length)} / ${adresy.length}`, blad: '' });
+                        const d = await apiCall(authHeader, 'kawa-wyslij', { temat, tekst, emails: adresy.slice(i, i + 5) });
+                        (d.wynik || []).forEach(w => (w.ok ? ok++ : bledy.push(`${w.email}: ${w.blad}`)));
+                    }
+                    setStan({ status: 'idle', info: `Wysłano: ${ok} z ${adresy.length}.`, blad: bledy.join(' • ') });
+                } catch (e) { if (e.status === 401) { onAuthError(); return; } setStan({ status: 'idle', info: `Wysłano: ${ok}.`, blad: e.message }); }
+            };
+            const zajety = stan.status !== 'idle';
+            return (
+                <div className="bg-slate-900/60 border border-slate-700 rounded-2xl p-5 mb-6">
+                    <div className="flex flex-wrap items-center justify-between gap-3 mb-2">
+                        <h2 className="text-lg font-black text-white">☕ Wiadomość do osób, które postawiły kawę</h2>
+                        <button onClick={wczytaj} disabled={zajety} className="bg-amber-600 hover:bg-amber-500 disabled:opacity-60 text-white font-bold px-4 py-2 rounded-xl text-sm">{stan.status === 'load' ? 'Wczytuję…' : 'Pokaż wspierających'}</button>
+                    </div>
+                    <p className="text-sm text-slate-400 mb-3">Jednorazowe podziękowanie (np. życzenia). „Dzień dobry, [imię]!” dopisuje się samo z danych wpłaty. Tych adresów nie dopisujemy do listy mailingowej.</p>
+                    {lista && (
+                        <div className="max-h-56 overflow-y-auto border border-slate-800 rounded-xl mb-3">
+                            {lista.length === 0 && <p className="p-3 text-sm text-slate-300">Brak wpłat w arkuszu.</p>}
+                            {lista.map(x => (
+                                <label key={x.email} className="flex items-center gap-3 px-3 py-2 border-b border-slate-800 text-sm text-slate-200">
+                                    <input type="checkbox" checked={!!zazn[x.email]} onChange={e => setZazn(z => ({ ...z, [x.email]: e.target.checked }))} />
+                                    <span className="font-bold">{x.name || '(bez imienia)'}</span>
+                                    <span className="text-slate-400 break-all">{x.email}</span>
+                                    <span className="ml-auto text-xs text-slate-500">wpłat: {x.wplat}</span>
+                                </label>
+                            ))}
+                        </div>
+                    )}
+                    <label className="block text-xs font-bold text-slate-400 mb-1">Temat</label>
+                    <input value={temat} onChange={e => setTemat(e.target.value)} maxLength={120} className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white mb-3" />
+                    <label className="block text-xs font-bold text-slate-400 mb-1">Treść (bez powitania – „Dzień dobry, [imię]!” dopisze się samo)</label>
+                    <textarea value={tekst} onChange={e => setTekst(e.target.value)} rows={12} className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white mb-3 leading-relaxed" />
+                    <div className="flex flex-wrap gap-2">
+                        <button onClick={test} disabled={zajety || temat.length < 5 || tekst.length < 30} className="bg-slate-700 hover:bg-slate-600 disabled:opacity-50 text-white font-bold px-4 py-2 rounded-xl text-sm">{stan.status === 'test' ? 'Wysyłam test…' : 'Wyślij test do mnie'}</button>
+                        <button onClick={wyslij} disabled={zajety || !lista || !lista.some(x => zazn[x.email])} className="bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white font-bold px-4 py-2 rounded-xl text-sm">Wyślij do zaznaczonych</button>
+                    </div>
+                    {stan.info && <p className="text-sm font-bold text-emerald-300 mt-3">{stan.info}</p>}
+                    {stan.blad && <p className="text-sm font-bold text-rose-400 mt-3 break-words">{stan.blad}</p>}
+                </div>
+            );
+        }
+
         // Wiadomość do listy (od 18.12.2026, api/_lib/newsletterMail.js): szkic od AI z „Co nowego”, test do siebie,
         // potem wysyłka paczkami po 5. Bez kliknięcia „Wyślij do wszystkich” nic nie wychodzi. Każdy mail ma link „wypisz mnie”.
         function WiadomoscDoListy({ authHeader, onAuthError }) {
@@ -944,7 +1017,10 @@
                     <p className="text-sm text-slate-400 mb-3">Raz na jakiś czas, z nowościami. Najpierw wyślij test do siebie. Każdy mail ma na dole link „Wypisz mnie z listy”.</p>
                     <label className="block text-xs font-bold text-slate-400 mb-1">Co chcesz przekazać (podpowiedź dla AI, opcjonalnie)</label>
                     <input value={uwagi} onChange={e => setUwagi(e.target.value)} placeholder="np. Dzień Babci i Dziadka – pakiet w promocji do 31.12; zapowiedź balu karnawałowego" className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white mb-2" />
-                    <button onClick={szkic} disabled={zajety} className="bg-violet-600 hover:bg-violet-500 disabled:opacity-60 text-white font-bold px-4 py-2 rounded-xl text-sm mb-4">{stan.status === 'ai' ? 'Piszę szkic…' : '✨ Napisz szkic z nowości'}</button>
+                    <div className="flex flex-wrap gap-2 mb-4">
+                        <button onClick={szkic} disabled={zajety} className="bg-violet-600 hover:bg-violet-500 disabled:opacity-60 text-white font-bold px-4 py-2 rounded-xl text-sm">{stan.status === 'ai' ? 'Piszę szkic…' : '✨ Napisz szkic z nowości'}</button>
+                        {new Date() < new Date('2026-12-28T00:00:00') && <button onClick={() => { setTemat(ZYCZENIA.listaTemat); setTekst(ZYCZENIA.lista); }} disabled={zajety} className="bg-rose-700 hover:bg-rose-600 disabled:opacity-60 text-white font-bold px-4 py-2 rounded-xl text-sm">🎄 Wstaw życzenia świąteczne</button>}
+                    </div>
                     <label className="block text-xs font-bold text-slate-400 mb-1">Temat</label>
                     <input value={temat} onChange={e => setTemat(e.target.value)} maxLength={120} className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white mb-3" />
                     <label className="block text-xs font-bold text-slate-400 mb-1">Treść (akapity oddzielaj pustą linią, linki zaczynaj od https://)</label>
@@ -1025,6 +1101,7 @@
                             <KodKawaRecznie authHeader={authHeader} onAuthError={() => setAuthHeader(null)} />
                             <ListaMailingowa authHeader={authHeader} onAuthError={() => setAuthHeader(null)} />
                             <WiadomoscDoListy authHeader={authHeader} onAuthError={() => setAuthHeader(null)} />
+                            <WiadomoscDoWspierajacych authHeader={authHeader} onAuthError={() => setAuthHeader(null)} />
                             <PanelMaterialy authHeader={authHeader} onWyloguj={() => setAuthHeader(null)} />
                         </>
                     ) : (

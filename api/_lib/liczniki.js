@@ -35,6 +35,9 @@ const KLUCZE = {
   'okienka-komplet': 'Styczniowe okienka – pobrania kompletu',
   'okienka-zapis': 'Styczniowe okienka – zapisy na listę',
   'okienka-sklep': 'Styczniowe okienka – kliknięcia w pakiet Dzień Babci i Dziadka',
+  'swieta-wejscie': 'Życzenia świąteczne – wejścia na stronę z filmem',
+  'swieta-film': 'Życzenia świąteczne – odtworzenia filmu',
+  'swieta-okienka': 'Życzenia świąteczne – kliknięcia w Styczniowe okienka',
 };
 
 function dzienPL(now) {

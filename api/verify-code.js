@@ -1,7 +1,7 @@
 import { getServiceAccountAccessToken } from './_lib/googleServiceAccountAuth.js';
 import { isRateLimited } from './_lib/rateLimit.js';
 import nodemailer from 'nodemailer';
-import { isValidEmail, normalizeEmail, readCoffeeRows, recentCodeFor, issueCoffeeCode } from './_lib/coffeeIssue.js';
+import { isValidEmail, normalizeEmail, readCoffeeRows, recentCodeFor, issueCoffeeCode, supportersFromRows, supporterEmail } from './_lib/coffeeIssue.js';
 import { YEAR_CODE_PATTERN, yearCodeUntil, BONUS_CODE_PATTERN, BONUS_SHEETS, bonusUntilFromRows } from './_lib/coffeePlan.js';
 import { KOLEKCJA as LICZNIKI_KOLEKCJA, poprawnyKlucz, commitBody as licznikCommit, zDokumentu as licznikZDokumentu } from './_lib/liczniki.js';
 import { sekret as newsletterSekret, tokenOk as newsletterTokenOk, sprawdzTresc as newsletterSprawdz, zbudujMail as newsletterMail } from './_lib/newsletterMail.js';
@@ -723,6 +723,57 @@ async function handleHymnGotowe(req, res) {
   }
 }
 
+// ---- Wspierający z buycoffee.to: jednorazowa wiadomość (np. życzenia), od 21.12.2026 ----
+// Adresy z arkusza Coffee_Codes – osoby podały je przy płatności, więc piszemy do nich tylko pojedyncze
+// podziękowania z panelu, nigdy nie dopisujemy ich do listy mailingowej.
+async function wspierajacyLista() {
+  for (const key of ['GOOGLE_SERVICE_ACCOUNT_KEY', 'SHEETS_SPREADSHEET_ID']) {
+    if (!process.env[key]) throw new Error(`Brak zmiennej ${key} na Vercelu.`);
+  }
+  const token = await getServiceAccountAccessToken(JSON.parse(process.env.GOOGLE_SERVICE_ACCOUNT_KEY), 'https://www.googleapis.com/auth/spreadsheets');
+  return supportersFromRows(await readCoffeeRows(token, process.env.SHEETS_SPREADSHEET_ID));
+}
+
+async function handleKawaLista(req, res) {
+  if (!checkAdminBasicAuth(req)) return res.status(401).json({ error: 'Niepoprawny login lub hasło.' });
+  try { return res.status(200).json({ ok: true, lista: await wspierajacyLista() }); }
+  catch (e) { return res.status(502).json({ error: e.message }); }
+}
+
+async function handleKawaWyslij(req, res) {
+  if (!checkAdminBasicAuth(req)) return res.status(401).json({ error: 'Niepoprawny login lub hasło.' });
+  const { temat, tekst, test, emails } = req.body || {};
+  for (const key of ['GMAIL_ADDRESS', 'GMAIL_APP_PASSWORD']) {
+    if (!process.env[key]) return res.status(500).json({ error: `Brak zmiennej ${key} na Vercelu.` });
+  }
+  try {
+    supporterEmail({ temat, tekst, name: '' }); // walidacja przed jakąkolwiek wysyłką
+    const transporter = nodemailer.createTransport({ service: 'gmail', auth: { user: process.env.GMAIL_ADDRESS, pass: process.env.GMAIL_APP_PASSWORD } });
+    const from = `"EduBox AI" <${process.env.GMAIL_ADDRESS}>`;
+    if (test) {
+      const m = supporterEmail({ temat: `[TEST] ${temat}`, tekst, name: 'Alicja Przykładowa' });
+      await transporter.sendMail({ from, to: process.env.GMAIL_ADDRESS, subject: m.subject, text: m.text, html: m.html });
+      return res.status(200).json({ ok: true, do: process.env.GMAIL_ADDRESS });
+    }
+    if (!Array.isArray(emails) || !emails.length) return res.status(400).json({ error: 'Brak adresów.' });
+    const znani = new Map((await wspierajacyLista()).map(x => [x.email, x]));
+    const wynik = [];
+    for (const raw of emails.slice(0, 5)) {
+      const email = normalizeEmail(raw);
+      const osoba = znani.get(email);
+      if (!osoba) { wynik.push({ email, ok: false, blad: 'adresu nie ma w arkuszu wpłat' }); continue; }
+      try {
+        const m = supporterEmail({ temat, tekst, name: osoba.name });
+        await transporter.sendMail({ from, to: email, subject: m.subject, text: m.text, html: m.html });
+        wynik.push({ email, ok: true });
+      } catch (e) { wynik.push({ email, ok: false, blad: e.message }); }
+    }
+    return res.status(200).json({ ok: true, wynik });
+  } catch (e) {
+    return res.status(400).json({ error: e.message });
+  }
+}
+
 export default async function handler(req, res) {
   if (req.method === 'GET' && req.query && req.query.podglad) {
     return handleMaterialyPreview(req, res);
@@ -761,6 +812,8 @@ export default async function handler(req, res) {
   if (action === 'newsletter-usun') return handleNewsletterUsun(req, res);
   if (action === 'newsletter-wyslij') return handleNewsletterWyslij(req, res);
   if (action === 'hymn-zgloszenia') return handleHymnZgloszenia(req, res);
+  if (action === 'kawa-lista') return handleKawaLista(req, res);
+  if (action === 'kawa-wyslij') return handleKawaWyslij(req, res);
   if (action === 'hymn-gotowe') return handleHymnGotowe(req, res);
 
   // --- Zachowanie domyślne, dokładnie jak dotychczas (menu.html, activatePro) ---

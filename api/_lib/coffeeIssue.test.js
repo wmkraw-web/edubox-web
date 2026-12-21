@@ -2,7 +2,7 @@
 const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
-const { isValidEmail, normalizeEmail, makeCode, parseSheetDate, recentCodeFor, codeEmail, DUPLICATE_HOURS } = require('./coffeeIssue');
+const { isValidEmail, normalizeEmail, makeCode, parseSheetDate, recentCodeFor, codeEmail, DUPLICATE_HOURS, firstName, supportersFromRows, supporterEmail } = require('./coffeeIssue');
 const { planForAmount } = require('./coffeePlan');
 
 let passed = 0;
@@ -56,10 +56,11 @@ test('bezpiecznik: ten sam e-mail w ostatnich 48 h = kod już wydany', () => {
     assert.strictEqual(recentCodeFor(null, 'a@b.pl', NOW), null);
 });
 
-test('mail z kodem: 7 dni / 12 miesięcy, wersja z przeprosinami', () => {
-    const kawa = codeEmail({ plan: planForAmount('10'), code: 'KAWA-12345678' });
-    assert.ok(kawa.text.includes('KAWA-12345678'));
-    assert.ok(kawa.text.includes('7 dni'));
+test('mail z kodem: 30 dni / 12 miesięcy, wersja z przeprosinami', () => {
+    const kawa = codeEmail({ plan: planForAmount('10'), code: 'KAWA-12345678', name: 'alicja Kowalska' });
+    assert.ok(kawa.text.includes('KAWA-12345678') && kawa.html.includes('KAWA-12345678'));
+    assert.ok(kawa.text.includes('30 dni') && kawa.subject.includes('Alicja'));
+    assert.ok(kawa.text.includes('styczniowe-okienka-komplet.pdf') && kawa.html.includes('Przyjaciel EduBoxa'));
     assert.ok(!/przeprasz/i.test(kawa.text));
     const rok = codeEmail({ plan: planForAmount('50'), code: 'ROK-12345678' });
     assert.ok(rok.subject.includes('12 miesięcy'));
@@ -80,5 +81,19 @@ test('automat i ręczne wydanie korzystają z tego samego modułu', () => {
     assert.ok(fn.slice(0, 400).includes('checkAdminBasicAuth(req)'), 'ręczne wydanie tylko po zalogowaniu');
 });
 
+
+test('imię z Buycoffee, lista wspierających i jednorazowa wiadomość', () => {
+    assert.strictEqual(firstName('alicja SEWLAL'), 'Alicja');
+    assert.strictEqual(firstName('x123'), '');
+    assert.strictEqual(firstName(''), '');
+    const rows = [['Code', 'PayerEmail', 'PayerName'], ['KAWA-1', 'A@wp.pl', 'Ala Nowak', '10', 'used', '2026-12-01'], ['KAWA-2', 'a@wp.pl', '', '5', 'unused', '2026-12-10'], ['KAWA-3', 'b@o2.pl', 'Basia', '10', 'unused', '2026-11-01']];
+    const lista = supportersFromRows(rows);
+    assert.deepStrictEqual(lista.map(x => [x.email, x.name, x.wplat]), [['a@wp.pl', 'Ala Nowak', 2], ['b@o2.pl', 'Basia', 1]]);
+    const m = supporterEmail({ temat: 'Wesołych Świąt!', tekst: 'Dziękuję za wsparcie w tym roku.\n\nFilm: https://eduboxpro.pl/swieta.html', name: 'Ala Nowak' });
+    assert.ok(m.text.startsWith('Dzień dobry, Ala!'));
+    assert.ok(m.html.includes('<a href="https://eduboxpro.pl/swieta.html"'));
+    assert.throws(() => supporterEmail({ temat: 'x', tekst: 'krótko', name: '' }));
+    assert.ok(supporterEmail({ temat: 'Wesołych Świąt!', tekst: 'Dziękuję za wsparcie w tym roku, naprawdę.', name: '' }).text.startsWith('Dzień dobry!'));
+});
 console.log(`\n${passed} OK, ${failed} błędów`);
 if (failed) process.exit(1);

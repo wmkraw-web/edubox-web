@@ -133,7 +133,7 @@ export default async function handler(req, res) {
                                 text: `Powód: ${parsed.reason}\nFolder: ${box.path}\n\nSUROWY TEKST (pierwsze 2000 znaków):\n${text.slice(0, 2000)}`
                             });
                         } else {
-                            // Drobna kawa = 7 dni (kod KAWA-, weryfikacja w Make); od 49 zł = 12 miesięcy
+                            // Drobna kawa = 30 dni (kod KAWA-, weryfikacja w Make; do 21.12.2026 7 dni); od 49 zł = 12 miesięcy
                             // (kod ROK-, weryfikacja w api/verify-code.js bezpośrednio z arkusza).
                             if (!sheetRows) sheetRows = await readCoffeeRows(sheetsAccessToken, process.env.SHEETS_SPREADSHEET_ID);
                             const duplicate = recentCodeFor(sheetRows, parsed.payerEmail);
