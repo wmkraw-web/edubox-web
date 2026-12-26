@@ -33,6 +33,7 @@
     <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="/doc-tools.js"></script>
+    <script src="/ocena-zdania.js"></script>
     
     <!-- Ikony Phosphor (Standard V3 PRO MAX) -->
     <script src="https://unpkg.com/@phosphor-icons/web"></script>
@@ -138,7 +139,7 @@
       <!-- EDUBOX-STATIC:START – generowane przez scripts/generate-static.js, nie edytuj ręcznie -->
       <main style="max-width:760px;margin:0 auto;padding:96px 20px 48px;line-height:1.65;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif">
         <h1 style="font-size:1.7rem;font-weight:800;line-height:1.25;margin:0 0 12px">EduOcena AI</h1>
-        <p style="margin:0 0 12px">Kreator Ocen Opisowych. Wyklikaj umiejętności na świadectwo!</p>
+        <p style="margin:0 0 12px">Kreator Ocen Opisowych. Wyklikaj gotowe zdania bez limitu albo poproś AI o ułożenie tekstu.</p>
         <p style="margin:0 0 12px">EduOcena AI pisze ocenę opisową śródroczną i roczną dla klas 1–3 oraz informację o rozwoju dziecka w przedszkolu. Imię nie trafia do AI. Za darmo, bez rejestracji.</p>
         <p style="margin:0 0 12px">Za darmo i bez rejestracji: 5 generowań tekstu dziennie we wszystkich narzędziach EduBox.</p>
         <p style="margin:0 0 12px"><em>Ładuję narzędzie…</em></p>
@@ -433,6 +434,60 @@ Napisz tekst zgodnie z instrukcją.`;
 
             const [generatedData, setGeneratedData] = useState(null);
 
+            // --- TRYB „WYKLIKAJ ZDANIA” (bez AI i bez limitu, bank w ocena-zdania.js) ---
+            // Wszystko dzieje się w przeglądarce: nic nie trafia do AI ani na serwer.
+            const Bank = window.EduOcenaZdania;
+            const [tryb, setTryb] = useState(() => new URLSearchParams(window.location.search).get('tryb') === 'zdania' ? 'zdania' : 'ai');
+            const isClick = tryb === 'zdania' && !!Bank;
+            const [wybor, setWybor] = useState({});
+            const [wlasne, setWlasne] = useState({});
+            const [wskazowki, setWskazowki] = useState([]);
+            const [naglowki, setNaglowki] = useState(true);
+            const [otwarte, setOtwarte] = useState({ polish: true, duties: true, p_lang: true });
+            const [czekaNaUlozenie, setCzekaNaUlozenie] = useState(false);
+            const poprawionaRef = useRef(false); // nauczyciel poprawiał tekst na kartce – nie nadpisujemy bez pytania
+            const tekstAiRef = useRef(null);
+
+            const ulozTekst = () => {
+                const content = Bank.zlozOcene({ p: params, areas: areaList, wybor, wlasne, wskazowki, naglowki });
+                poprawionaRef.current = false;
+                setCzekaNaUlozenie(false);
+                setGeneratedData(content ? { title: docTitle, content, meta: { kind: params.kind, period: params.period, classLevel: params.classLevel, gender: params.gender } } : null);
+            };
+            useEffect(() => {
+                if (!isClick) return;
+                if (poprawionaRef.current) { setCzekaNaUlozenie(true); return; }
+                ulozTekst();
+            }, [isClick, wybor, wlasne, wskazowki, naglowki, params.classLevel, params.kind, params.period, params.gender]);
+
+            const zmienTryb = (nowy) => {
+                if (nowy === tryb || isGenerating) return;
+                if (nowy === 'zdania') {
+                    // Tekst od AI (z poprawkami) wraca po powrocie do trybu AI – nie przepada z dziennego limitu.
+                    tekstAiRef.current = generatedData ? { ...generatedData, content: paperRef.current ? paperRef.current.innerText.trim() : generatedData.content } : null;
+                    setGeneratedData(null);
+                    setBotMessage("Klikaj zdania, a tekst sam ułoży się na kartce. Bez AI i bez limitu – możesz tak opisać całą klasę.");
+                } else {
+                    setGeneratedData(tekstAiRef.current);
+                    setBotMessage("Wyklikaj poziom w poszczególnych edukacjach – zamienię to w życzliwy, konkretny tekst. Opiszę tylko to, co zaznaczysz.");
+                }
+                poprawionaRef.current = false;
+                setCzekaNaUlozenie(false);
+                setPaperKey(k => k + 1);
+                setTryb(nowy);
+            };
+            const wybierzZdanie = (klucz, i) => setWybor(w => { const n = { ...w }; if (n[klucz] === i) delete n[klucz]; else n[klucz] = i; return n; });
+            const wybierzCalosc = (a, i) => setWybor(w => { const n = { ...w }; Bank.tematy(a.key, params.classLevel).forEach(t => { n[a.key + '|' + t[0]] = i; }); return n; });
+            const wyczyscObszar = (a) => setWybor(w => Object.fromEntries(Object.entries(w).filter(([k]) => !k.startsWith(a.key + '|'))));
+            const nowyUczen = () => {
+                if (generatedData && !window.confirm('Wyczyścić zaznaczenia i zacząć opis następnego dziecka? Najpierw skopiuj albo pobierz obecny tekst.')) return;
+                poprawionaRef.current = false;
+                setWybor({}); setWlasne({}); setWskazowki([]); setCzekaNaUlozenie(false);
+                setGeneratedData(null);
+                setParams(prev => ({ ...prev, studentName: '' }));
+                setPaperKey(k => k + 1);
+            };
+
             // --- INICJALIZACJA EDUBOX CORE ---
             useEffect(() => {
                 if (!coreReady) {
@@ -563,7 +618,7 @@ Napisz tekst zgodnie z instrukcją.`;
                 .map(par => `<p style="text-indent:1.5rem">${escapeHtmlText(par).replace(/\n/g, '<br>')}</p>`).join('');
             const paperMeta = (generatedData && generatedData.meta) || params;
             useEffect(() => { setCharCount(displayText.length); }, [displayText]);
-            const updateCount = () => { if (paperRef.current) setCharCount(paperRef.current.innerText.trim().length); };
+            const updateCount = () => { if (isClick) poprawionaRef.current = true; if (paperRef.current) setCharCount(paperRef.current.innerText.trim().length); };
 
             const copyText = async () => {
                 const el = paperRef.current;
@@ -710,9 +765,23 @@ Napisz tekst zgodnie z instrukcją.`;
                                 </button>
                             </div>
 
+                            {/* SPOSÓB PISANIA: AI albo wyklikiwanie gotowych zdań */}
+                            <div className="grid grid-cols-2 gap-2 p-1.5 bg-slate-900 border border-slate-700 rounded-2xl" role="group" aria-label="Sposób pisania oceny">
+                                {[['ai', 'ph-sparkle', 'AI układa tekst', isPremium ? 'bez limitu' : '5 dziennie'], ['zdania', 'ph-cursor-click', 'Wyklikaj zdania', 'bez AI i bez limitu']].map(([k, icon, label, sub]) => (
+                                    <button key={k} type="button" aria-pressed={tryb === k} disabled={isGenerating} onClick={() => zmienTryb(k)} className={`py-3 px-2 rounded-xl transition-colors flex flex-col items-center gap-0.5 ${tryb === k ? 'bg-violet-600 text-white shadow' : 'text-slate-300 hover:text-white'}`}>
+                                        <span className="text-sm font-bold flex items-center gap-1.5"><i className={`ph-bold ${icon}`}></i> {label}</span>
+                                        <span className="text-[11px] opacity-90">{sub}</span>
+                                    </button>
+                                ))}
+                            </div>
+
                             <div className="glass-panel p-4 rounded-2xl border border-slate-700/50 flex gap-3 items-start">
                                 <span className="text-xl flex-shrink-0">ℹ️</span>
-                                <p className="text-xs sm:text-sm text-slate-300 leading-relaxed"><strong className="text-white">Jak to działa:</strong> wybierz rodzaj, okres i etap, a potem wyklikaj poziom w edukacjach. AI opisze tylko to, co zaznaczysz, i zakończy tekst wskazówką, co dalej rozwijać (wymóg § 8 rozporządzenia o ocenianiu). Przykład: „czyta sylabami” + uwaga „w II półroczu zaczęła sama czytać krótkie teksty” → ocena z widocznym postępem. Imię zostaje w Twojej przeglądarce – AI widzi tylko [imię]. Nie wpisuj nazwisk ani informacji o zdrowiu.</p>
+                                {isClick ? (
+                                    <p className="text-xs sm:text-sm text-slate-300 leading-relaxed"><strong className="text-white">Jak to działa:</strong> przy każdym temacie kliknij zdanie, które pasuje do dziecka. Tekst układa się na kartce od razu. Na końcu dodaj wskazówkę, co dalej rozwijać (wymóg § 8 rozporządzenia o ocenianiu). Nic nie jest wysyłane do AI.</p>
+                                ) : (
+                                    <p className="text-xs sm:text-sm text-slate-300 leading-relaxed"><strong className="text-white">Jak to działa:</strong> wybierz rodzaj, okres i etap, a potem wyklikaj poziom w edukacjach. AI opisze tylko to, co zaznaczysz, i zakończy tekst wskazówką, co dalej rozwijać (wymóg § 8 rozporządzenia o ocenianiu). Przykład: „czyta sylabami” + uwaga „w II półroczu zaczęła sama czytać krótkie teksty” → ocena z widocznym postępem. Imię zostaje w Twojej przeglądarce – AI widzi tylko [imię]. Nie wpisuj nazwisk ani informacji o zdrowiu.</p>
+                                )}
                             </div>
 
                             {/* Podstawowe Informacje */}
@@ -764,6 +833,7 @@ Napisz tekst zgodnie z instrukcją.`;
                                 </div>
                                 <p className="text-[11px] text-slate-500 -mt-2 flex items-start gap-1.5"><i className="ph-bold ph-lock-simple mt-0.5"></i> Imię zostaje w przeglądarce – wstawiam je dopiero na kartce.</p>
 
+                                {!isClick && (
                                 <div>
                                     <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-2">Długość tekstu</label>
                                     <div className="grid grid-cols-3 gap-2 p-1 bg-slate-900 border border-slate-700 rounded-xl">
@@ -773,9 +843,89 @@ Napisz tekst zgodnie z instrukcją.`;
                                     </div>
                                     <p className="text-[11px] text-slate-500 mt-1.5">{(OCENA_LENGTHS[params.length] || OCENA_LENGTHS.srednia).hint}</p>
                                 </div>
+                                )}
                             </div>
 
+                            {/* WYKLIKAJ ZDANIA */}
+                            {isClick && (
+                                <div className="glass-panel p-4 md:p-6 rounded-[2rem] space-y-3">
+                                    <h2 className="font-bold flex items-center text-slate-300 text-sm uppercase tracking-widest border-b border-slate-700/50 pb-4">
+                                        <i className="ph-bold ph-cursor-click mr-2 text-indigo-400 text-lg"></i> Kliknij pasujące zdania
+                                    </h2>
+                                    {areaList.map(a => {
+                                        const lista = Bank.tematy(a.key, params.classLevel);
+                                        const ile = lista.filter(t => Number.isInteger(wybor[a.key + '|' + t[0]])).length;
+                                        const open = !!otwarte[a.key];
+                                        return (
+                                            <div key={a.key} className="border border-slate-700/60 rounded-xl">
+                                                <button type="button" aria-expanded={open} onClick={() => setOtwarte(o => ({ ...o, [a.key]: !open }))} className="w-full flex items-center justify-between gap-3 px-4 py-3 text-left text-sm font-bold text-slate-200">
+                                                    <span className="flex items-center gap-2"><i className={`ph-bold ${a.icon} text-violet-400`}></i> {a.label(params.classLevel)}</span>
+                                                    <span className="flex items-center gap-2 flex-shrink-0 text-xs text-slate-400">{ile}/{lista.length} <i className={`ph-bold ${open ? 'ph-caret-up' : 'ph-caret-down'}`}></i></span>
+                                                </button>
+                                                {open && (
+                                                    <div className="px-3 pb-4 space-y-4">
+                                                        <div className="flex flex-wrap items-center gap-1.5 px-1 text-xs text-slate-400">
+                                                            <span>Zaznacz wszędzie:</span>
+                                                            {Bank.POZIOMY.map((nazwa, i) => (
+                                                                <button key={nazwa} type="button" onClick={() => wybierzCalosc(a, i)} className="px-2.5 py-1.5 rounded-lg border border-slate-600 text-slate-200 hover:border-violet-400 font-bold">{nazwa}</button>
+                                                            ))}
+                                                            {ile > 0 && <button type="button" onClick={() => wyczyscObszar(a)} className="px-2 py-1.5 underline hover:text-white">wyczyść</button>}
+                                                        </div>
+                                                        {lista.map(t => {
+                                                            const klucz = a.key + '|' + t[0];
+                                                            return (
+                                                                <div key={klucz} role="group" aria-label={t[0]}>
+                                                                    <p className="text-xs font-bold text-slate-300 mb-1.5 px-1">{t[0]}</p>
+                                                                    <div className="space-y-1.5">
+                                                                        {t[1].map((z, i) => {
+                                                                            const on = wybor[klucz] === i;
+                                                                            return (
+                                                                                <button key={i} type="button" aria-pressed={on} onClick={() => wybierzZdanie(klucz, i)} className={`w-full text-left px-3 py-2.5 rounded-lg border text-sm leading-snug flex gap-2.5 items-start transition-colors ${on ? 'bg-violet-600 border-violet-400 text-white' : 'bg-slate-900 border-slate-700 text-slate-300 hover:border-violet-500'}`}>
+                                                                                    <i className={`${on ? 'ph-fill ph-check-circle' : 'ph-bold ph-circle'} mt-0.5 flex-shrink-0`}></i>
+                                                                                    <span>{Bank.forma(z, params.gender === 'Dziewczynka')}</span>
+                                                                                </button>
+                                                                            );
+                                                                        })}
+                                                                    </div>
+                                                                </div>
+                                                            );
+                                                        })}
+                                                        <div>
+                                                            <label htmlFor={'wlasne-' + a.key} className="text-xs font-bold text-slate-300 block mb-1.5 px-1">Twoje zdanie (opcjonalnie)</label>
+                                                            <textarea id={'wlasne-' + a.key} rows="2" value={wlasne[a.key] || ''} onChange={e => { const v = e.target.value; setWlasne(w => ({ ...w, [a.key]: v })); }} placeholder="Dopisz coś, co wyróżnia to dziecko..." className="w-full p-3 bg-slate-900 border border-slate-700 rounded-lg outline-none text-white text-sm focus:border-violet-500"></textarea>
+                                                        </div>
+                                                    </div>
+                                                )}
+                                            </div>
+                                        );
+                                    })}
+
+                                    <div className="border border-amber-500/40 rounded-xl p-3">
+                                        <p className="text-sm font-bold text-slate-200 mb-2 flex items-center gap-2 px-1"><i className="ph-bold ph-signpost text-amber-400"></i> Na koniec: co dalej rozwijać</p>
+                                        <div className="space-y-1.5">
+                                            {Bank.wskazowkiDla(params).map(w => {
+                                                const on = wskazowki.includes(w);
+                                                return (
+                                                    <button key={w} type="button" aria-pressed={on} onClick={() => setWskazowki(l => on ? l.filter(x => x !== w) : [...l, w])} className={`w-full text-left px-3 py-2.5 rounded-lg border text-sm leading-snug flex gap-2.5 items-start transition-colors ${on ? 'bg-violet-600 border-violet-400 text-white' : 'bg-slate-900 border-slate-700 text-slate-300 hover:border-violet-500'}`}>
+                                                        <i className={`${on ? 'ph-fill ph-check-square' : 'ph-bold ph-square'} mt-0.5 flex-shrink-0`}></i><span>{w}</span>
+                                                    </button>
+                                                );
+                                            })}
+                                        </div>
+                                    </div>
+
+                                    <label className="flex items-center gap-3 px-1 py-1 text-sm text-slate-300 cursor-pointer">
+                                        <input type="checkbox" checked={naglowki} onChange={e => setNaglowki(e.target.checked)} className="w-4 h-4 accent-violet-500" /> Pokaż nazwy {isBehavior || isPreschool ? 'obszarów' : 'edukacji'} w tekście
+                                    </label>
+                                    <div className="grid grid-cols-2 gap-2">
+                                        <button type="button" onClick={() => resultRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })} disabled={!generatedData} className="lg:hidden bg-violet-600 text-white py-3 rounded-xl font-bold text-sm disabled:opacity-50">Zobacz tekst</button>
+                                        <button type="button" onClick={nowyUczen} className="lg:col-span-2 bg-slate-800 border border-slate-600 hover:bg-slate-700 text-white py-3 rounded-xl font-bold text-sm flex items-center justify-center gap-2"><i className="ph-bold ph-user-plus"></i> Następne dziecko</button>
+                                    </div>
+                                </div>
+                            )}
+
                             {/* Poziom w edukacjach / obszarach */}
+                            {!isClick && (
                             <div className="glass-panel p-6 md:p-8 rounded-[2rem] space-y-5">
                                 <h2 className="font-bold flex items-center text-slate-300 text-sm uppercase tracking-widest border-b border-slate-700/50 pb-4">
                                     <i className="ph-bold ph-sparkle mr-2 text-indigo-400 text-lg"></i> {isBehavior ? 'Zachowanie' : isPreschool ? 'Obszary rozwoju' : 'Edukacje'}
@@ -828,6 +978,7 @@ Napisz tekst zgodnie z instrukcją.`;
                                     <i className="ph-bold ph-sparkle text-lg"></i> {isPreschool ? 'Generuj informację' : isBehavior ? 'Generuj ocenę zachowania' : 'Generuj ocenę opisową'} {!isPremium && `(${Math.max(0, 5 - usageCount)})`}
                                 </button>
                             </div>
+                            )}
 
                             {/* EduBot Pomocnik */}
                             <div className="p-5 rounded-3xl shadow-lg border flex items-start gap-4 animate-[reveal_0.3s_ease-out] transition-colors bg-violet-900/20 border-violet-500/30">
@@ -840,7 +991,7 @@ Napisz tekst zgodnie z instrukcją.`;
                         </div>
 
                         {/* PANEL PRAWY - WYNIK (DOKUMENT BIAŁY) */}
-                        <div ref={resultRef} className="lg:col-span-8 flex justify-center items-start overflow-x-auto pb-10 print:block scroll-mt-24">
+                        <div ref={resultRef} className={`lg:col-span-8 flex justify-center items-start overflow-x-auto pb-10 print:block scroll-mt-24 ${isClick ? 'lg:sticky lg:top-24 lg:self-start lg:max-h-[calc(100vh-7rem)] lg:overflow-y-auto print:static print:max-h-none print:overflow-visible' : ''}`}>
 
                             {!generatedData ? (
                                 <div className="glass-panel w-full max-w-[210mm] min-h-[297mm] shadow-2xl p-8 rounded-[2rem] flex flex-col items-center justify-center text-center space-y-6 print-hidden border-2 border-dashed border-slate-700 opacity-60">
@@ -849,7 +1000,7 @@ Napisz tekst zgodnie z instrukcją.`;
                                     </div>
                                     <div>
                                         <h2 className="text-2xl font-bold mb-3 text-white">Tu pojawi się {isPreschool ? 'informacja' : 'ocena'}</h2>
-                                        <p className="max-w-md mx-auto text-slate-400 leading-relaxed text-sm">Wybierz rodzaj, okres i etap, a potem wyklikaj poziom. AI opisze tylko to, co zaznaczysz – tekst poprawisz bezpośrednio na kartce i skopiujesz do dziennika.</p>
+                                        <p className="max-w-md mx-auto text-slate-400 leading-relaxed text-sm">Wybierz rodzaj, okres i etap, a potem wyklikaj {isClick ? 'zdania' : 'poziom'}. {isClick ? 'Zdania, które klikniesz, od razu ułożą się w tekst' : 'AI opisze tylko to, co zaznaczysz'} – tekst poprawisz bezpośrednio na kartce i skopiujesz do dziennika.</p>
                                     </div>
                                 </div>
                             ) : (
@@ -866,14 +1017,23 @@ Napisz tekst zgodnie z instrukcją.`;
                                         <button onClick={() => window.print()} disabled={isStreaming} className="flex-1 sm:flex-none bg-slate-700 hover:bg-slate-600 text-white px-5 py-3 rounded-xl font-bold flex items-center justify-center gap-2 transition-all text-sm active:scale-95 btn-bounce disabled:opacity-50">
                                             <i className="ph-bold ph-printer text-lg"></i> Drukuj / PDF
                                         </button>
+                                        {!isClick && (
                                         <button onClick={sharePattern} disabled={isStreaming} className="flex-1 sm:flex-none bg-fuchsia-600 hover:bg-fuchsia-500 text-white px-5 py-3 rounded-xl font-bold flex items-center justify-center gap-2 transition-all text-sm active:scale-95 btn-bounce disabled:opacity-50">
                                             <i className="ph-bold ph-cloud-arrow-up text-lg"></i> Do Bazy
                                         </button>
+                                        )}
                                     </div>
                                     <div className="flex flex-wrap items-center justify-between gap-2 mb-4 px-1 text-[11px] text-slate-400 print-hidden">
                                         <span className="flex items-center gap-1.5">{isStreaming ? <><i className="ph-bold ph-pen-nib animate-pulse"></i> Piszę…</> : <><i className="ph-bold ph-pencil-simple"></i> Kliknij w tekst na kartce, żeby go poprawić.</>}</span>
                                         <span className="font-bold text-slate-300">{charCount} znaków ze spacjami</span>
                                     </div>
+
+                                    {isClick && czekaNaUlozenie && (
+                                        <div className="mb-4 p-3 rounded-xl border border-amber-500/50 bg-amber-950/40 text-sm text-amber-100 flex flex-wrap items-center justify-between gap-3 print-hidden">
+                                            <span>Na kartce są Twoje poprawki, więc nowe zaznaczenia jeszcze czekają.</span>
+                                            <button type="button" onClick={() => { ulozTekst(); setPaperKey(k => k + 1); }} className="px-4 py-2 rounded-lg bg-amber-500 text-slate-950 font-bold">Ułóż od nowa (bez poprawek)</button>
+                                        </div>
+                                    )}
 
                                     {/* Karta A4 (Zawsze jasna) */}
                                     <div className="bg-white shadow-[0_20px_50px_rgba(0,0,0,0.5)] p-8 sm:p-12 md:p-20 text-slate-900 document-font rounded-sm min-h-[297mm]" id="print-container">

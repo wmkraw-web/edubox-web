@@ -66,5 +66,19 @@ check('zasada: bez dopisywania faktów spoza danych', base && api.buildOcenaProm
 check('usuwa tytuł i markdown z odpowiedzi', api.cleanOcenaText('**Roczna ocena opisowa**\n\nUczeń **czyta**.\n\n\n\nLiczy.', 'Roczna ocena opisowa') === 'Uczeń czyta.\n\nLiczy.');
 check('tytuły dokumentów', api.ocenaDocTitle(base) === 'Roczna ocena opisowa' && api.ocenaDocTitle({ ...base, kind: 'zachowanie', period: 'srodroczna' }) === 'Śródroczna ocena zachowania');
 
+// 5. Tryb „Wyklikaj zdania” (ocena-zdania.js) – bez AI
+const Bank = require('../ocena-zdania.js');
+const allAreas = ['Klasa 1', 'Klasa 2', 'Klasa 3', 'Przedszkole'].flatMap(classLevel => ['nauka', 'zachowanie'].flatMap(kind => api.areasFor({ ...base, classLevel, kind }).map(a => [a.key, classLevel])));
+check('bank: każdy obszar w każdej klasie ma tematy po 3 zdania', allAreas.every(([k, c]) => Bank.tematy(k, c).length && Bank.tematy(k, c).every(t => t[1].length === 3)));
+const zdania = Object.values(Bank.ZDANIA).flat().flatMap(t => t[1]);
+check('bank: zdania bez powtórek, z kropką, bez resztek formy', new Set(zdania).size === zdania.length && zdania.every(z => /^[A-ZĄĆĘŁŃÓŚŹŻ].*\.$/.test(z) && !/[{}|]/.test(Bank.forma(z, true) + Bank.forma(z, false))));
+check('bank: formy męskie nie zostają u dziewczynki', !zdania.map(z => Bank.forma(z, true)).some(z => /\b(sam|przygotowany|poproszony|niego)\b/.test(z)));
+check('bank: bez etykiet, diagnoz i porównań', !zdania.concat(Object.values(Bank.WSKAZOWKI).flat()).some(z => /leniw|agresywn|niegrzeczn|orzeczen|diagnoz|autyzm|najlepiej w klasie|najsłabiej|nie potrafi|nie umie/i.test(z)));
+const p2 = { ...base, classLevel: 'Klasa 2' };
+const zl = Bank.zlozOcene({ p: p2, areas: api.areasFor(p2), wybor: { 'polish|Ortografia': 0, 'math|Liczenie': 1, 'polish|Litery': 0 }, wlasne: { math: 'lubi szachy' }, wskazowki: [Bank.WSKAZOWKI.nauka[0]], naglowki: true });
+check('składanie: nagłówki, płeć, własne zdanie, wskazówka na końcu, temat z klasy 1 pominięty', zl === 'Edukacja polonistyczna: [imię] stosuje w praktyce poznane zasady ortograficzne i sama poprawia błędy.\n\nEdukacja matematyczna: Poprawnie liczy i zapisuje liczby, przy porównywaniu czasem się myli. Lubi szachy.\n\n' + Bank.WSKAZOWKI.nauka[0]);
+check('składanie: imię podstawione lokalnie, bez imienia „Uczennica”', api.withStudentName(zl, { ...p2, studentName: 'Ola' }).includes(': Ola stosuje') && api.withStudentName(zl, p2).includes(': Uczennica stosuje'));
+check('tryb zdań nie zużywa limitu i nie woła AI', !/executeWithLimitCheck|streamChat|fetch\(/.test(fs.readFileSync(path.join(__dirname, '..', 'ocena-zdania.js'), 'utf8')));
+
 console.log(`\n[EduOcena] ${ok} OK, ${fail} błędów`);
 if (fail) process.exit(1);
