@@ -3,6 +3,14 @@
 // Najnowsze wpisy na początku tablicy.
 window.CO_NOWEGO = [
     {
+        "id": "2026-12-28-eduocena-ai-tryb-wyklikaj-zdania-bez-ai-i-bez-limitu",
+        "date": "2026-12-28",
+        "tag": "Nowość",
+        "title": "EduOcena AI: tryb „Wyklikaj zdania” bez AI i bez limitu",
+        "description": "W EduOcenie dostępny jest tryb „Wyklikaj zdania”, który działa bez AI i bez limitu użycia.",
+        "link": "eduocena.html"
+    },
+    {
         "id": "2026-12-14-nova-nowy-glos",
         "date": "2026-12-14",
         "tag": "Ulepszenie",
