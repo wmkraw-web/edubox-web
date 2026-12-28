@@ -32,6 +32,9 @@ const toolLabel = (f) => f.startsWith('wzory-drukow/') ? null : (TOOL_NAMES[f] |
 
 // Rejestr zmian po przeglądach (najnowsze na górze).
 const CHANGELOG = [
+  ['28 grudnia 2026', [
+    'EduPrawo: w bazie przepisów jest zmiana Karty Nauczyciela obowiązująca od 1 stycznia 2027 r. (Dz.U. 2026 poz. 1744) – wskaźnik średniego wynagrodzenia nauczyciela początkującego w art. 30 ust. 3 pkt 1 rośnie ze 120% do 122,7696% kwoty bazowej.'
+  ]],
   ['7 października 2026', [
     'Awans zawodowy (EduAwans, Kreator Awansu) według obowiązujących przepisów: na stopień nauczyciela dyplomowanego dokument „opis i analiza sposobu realizacji wymagań” z sekcjami według § 7 ust. 1 i limitem 4 stron A4 (§ 5 ust. 1 pkt 4 rozporządzenia z 6 września 2022 r., Dz.U. 2022 poz. 1914); na mianowanego – przygotowanie do egzaminu według § 6 (bez sprawozdania); „sprawozdanie z realizacji planu rozwoju zawodowego” tylko dla stażu na dotychczasowych zasadach (art. 10 i 11 ustawy z 5 sierpnia 2022 r.). Wcześniej narzędzia opierały się na układzie wymagań sprzed reformy.',
     'EduWpisy: wpisy do dziennika to tematy przeprowadzonych zajęć – w dzienniku elektronicznym ich wpisanie potwierdza przeprowadzenie zajęć, a rodzice mają wgląd w dziennik (§ 21 ust. 3 pkt 5 i ust. 5 rozporządzenia o dokumentacji przebiegu nauczania, t.j. Dz.U. 2024 poz. 50). Dlatego AI nie dopisuje aktywności ani terapii, których nie było, a zamiast diagnoz uczniów zaznacza się zastosowane formy pracy; nazwy edukacji według podstawy obowiązującej w danej klasie.',

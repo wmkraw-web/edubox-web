@@ -166,7 +166,7 @@ async function build() {
       const aUnits = splitUnits(cleanPdfText(aRaw), aMeta.type === 'Ustawa' ? 'ustawa' : 'rozporządzenie');
       // Jednostka zmieniająca TEN akt (ustawa zmieniająca kilka ustaw ma po jednym artykule na akt).
       const marker = { KN: /Karta Nauczyciela/, PO: /Prawo oświatowe/, USO: /o systemie oświaty/, OCEN: /w sprawie oceniania/, BHP: /w sprawie bezpieczeństwa i higieny/ }[s.key];
-      const changing = aUnits.find(u => /wprowadza się następujące zmiany|otrzymuje brzmienie|dodaje się/.test(u.text) && (!marker || marker.test(u.text.slice(0, 400))));
+      const changing = aUnits.find(u => /wprowadza się następujące zmiany|otrzymuje brzmienie|dodaje się|zastępuje się/.test(u.text) && (!marker || marker.test(u.text.slice(0, 400))));
       if (!changing) { console.warn(`Uwaga: brak części zmieniającej ${s.key} w ${am}`); continue; }
       const items = splitAmendmentItems(changing.text);
       items.forEach((it, i) => units.push({

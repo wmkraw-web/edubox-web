@@ -2,7 +2,7 @@
 
 <!-- PLIK GENEROWANY: node scripts/stan-portfolio.js. Nie edytuj ręcznie. -->
 
-Wygenerowano: 2026-12-26 · stron narzędzi: **61** · kafelków w katalogu: **68** (część to głębokie linki `?mode=` do tej samej strony).
+Wygenerowano: 2026-12-28 · stron narzędzi: **61** · kafelków w katalogu: **68** (część to głębokie linki `?mode=` do tej samej strony).
 
 Ten plik odpowiada na pytanie „co jest już zrobione, a co zostało?" bez zgadywania:
 powstaje z faktycznych plików, nie z notatek. Po każdej większej zmianie odpal
@@ -33,7 +33,7 @@ Narzędzia cytujące przepisy (`§`, `art.`, `Dz.U.`): **17**, z tego objętych 
 
 ✅ Każde narzędzie cytujące przepisy jest objęte kontrolą.
 
-Ostatnia ręczna weryfikacja aktów w ISAP: **2026-10-07** (24 aktów).
+Ostatnia ręczna weryfikacja aktów w ISAP: **2026-12-28** (24 aktów).
 
 ✅ Każdy akt cytowany w kodzie jest objęty kontrolą.
 
@@ -49,6 +49,7 @@ Cytowane przez numer tekstu jednolitego lub noweli — pilnowane pod numerem pie
 - Dz.U. 2026 poz. 1012 → `DU/2017/356` (Podstawa programowa z 2017 r. – uchylona od 1.09.2026, ale w 2026/2027 nadal stosowana w klasach II–III i V–VIII (§ 4 ust. 2 Dz.U. 2026 poz. 378))
 - Dz.U. 2026 poz. 110 → `DU/2016/862` (Standardy ochrony małoletnich)
 - Dz.U. 2026 poz. 1122 → `DU/2019/373` (Ocenianie – dostosowanie wymagań (§ 2), zachowanie (§ 11), prace domowe (§ 12a))
+- Dz.U. 2026 poz. 1744 → `DU/1982/19` (Karta Nauczyciela (awans zawodowy))
 - Dz.U. 2026 poz. 515 → `DU/1982/19` (Karta Nauczyciela (awans zawodowy))
 - Dz.U. 2026 poz. 820 → `DU/2017/59` (Prawo oświatowe)
 

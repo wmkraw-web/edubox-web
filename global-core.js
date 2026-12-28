@@ -216,6 +216,7 @@ const flushGlobalCounter = async () => {
     }
 };
 
+const BOT_ERROR = /Object Not Found Matching Id:\d+, MethodName:\w+, ParamCount:\d+/;
 const buildErrorSignature = (message, source, lineno) => `${message}|${source}|${lineno}`;
 
 // Odkłada błąd do wysłania (jeśli Firebase jeszcze nie gotowe, poczeka do zalogowania
@@ -224,6 +225,9 @@ const buildErrorSignature = (message, source, lineno) => `${message}|${source}|$
 const queueClientError = (message, source, lineno, colno, stack) => {
     try {
         if (!message) return;
+        // Boty na silniku CefSharp (np. skaner linków w Outlooku) sypią tym komunikatem na każdej
+        // stronie, którą prześwietlają. To nie błąd EduBoxa ani nauczyciela, więc nie trafia do raportu.
+        if (BOT_ERROR.test(message)) return;
         const signature = buildErrorSignature(message, source, lineno);
         if (seenErrorSignatures.has(signature)) return; // ten sam błąd nie zasypuje bazy wielokrotnie
         if (seenErrorSignatures.size >= MAX_ERROR_REPORTS_PER_LOAD) return;

@@ -21,6 +21,11 @@ test('praca domowa w klasie 5 -> zmiana § 12a z 2026 r.', () => expectIn('Czy j
 test('termin opinii o funkcjonowaniu ucznia -> § 7 rozporządzenia o orzeczeniach', () => expectIn('W jakim terminie dyrektor musi przekazać opinię o funkcjonowaniu ucznia do poradni?', 'ORZ § 7', 4));
 test('awans na dyplomowanego -> KN art. 9ca', () => expectIn('Nauczycielka mianowana chce zostać dyplomowaną. Ile trwa okres pracy i kiedy złożyć wniosek?', 'KN art. 9ca'));
 test('pensum -> KN art. 42', () => expectIn('Ile wynosi pensum nauczyciela edukacji wczesnoszkolnej?', 'KN art. 42'));
+test('wskaźnik płacy początkującego -> zmiana art. 30 KN od 1.01.2027', () => {
+  const zmiana = searchLaw('Jaki procent kwoty bazowej to średnie wynagrodzenie nauczyciela początkującego?').sources
+    .find(s => s.id === 'KN zmiana Dz.U. 2026 poz. 1744 pkt 1');
+  assert.ok(zmiana && /122,7696 %/.test(zmiana.text) && zmiana.effective === '2027-01-01', JSON.stringify(zmiana));
+});
 test('nadgodziny -> KN art. 35', () => expectIn('Czy dyrektor może mi przydzielić nadgodziny bez mojej zgody?', 'KN art. 35'));
 test('kierownik wycieczki -> rozporządzenie o krajoznawstwie', () => {
   const got = ids('Kto może być kierownikiem wycieczki szkolnej i ilu opiekunów potrzeba?');
