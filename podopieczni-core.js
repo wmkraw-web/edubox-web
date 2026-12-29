@@ -125,6 +125,14 @@
     throw new Error('Nieprawidłowe hasło.');
   }
 
+  // Plik z drugiego komputera otwieramy kluczem już otwartej Teczki – bez pytania o hasło.
+  async function openWith(blob, session) {
+    let plain;
+    try { plain = await subtle().decrypt({ name: 'AES-GCM', iv: fromB64(blob.iv) }, session.dataKey, fromB64(blob.ct)); }
+    catch (e) { throw new Error('Ten plik należy do innej Teczki (albo jest uszkodzony). Nic nie zmieniono.'); }
+    return migrate(JSON.parse(new TextDecoder().decode(plain)));
+  }
+
   // Wersja 1 (pierwsze wdrożenie 21.10.2026, jedno hasło): po otwarciu przechodzi na wersję 2 z tym samym hasłem.
   async function openV1(blob, password) {
     const key = await deriveKek(password, fromB64(blob.salt), blob.iter, ['encrypt', 'decrypt']);
@@ -264,12 +272,21 @@
           const rev = ((g.result && g.result.rev) || 0) + 1;
           st.put(Object.assign({}, sealed, { rev }), 'vault');
           const fs = tx.objectStore(DB_FILES);
+          st.delete('baza'); // wczytane dane nie pochodzą z naszej ostatniej synchronizacji
           fs.clear();
           files.forEach(f => fs.put(f, f.id));
           done(rev);
         };
       }, [DB_STORE, DB_FILES]);
     },
+    // Stan po ostatniej synchronizacji (zaszyfrowany) i wskazany folder na pendrivie (sam uchwyt, bez danych dzieci).
+    saveBase(sealed) {
+      if (!isSealed(sealed)) return Promise.reject(new Error('Odmowa zapisu niezaszyfrowanych danych.'));
+      return inDb('readwrite', (st) => { st.put(sealed, 'baza'); });
+    },
+    loadBase() { return inDb('readonly', (st, done) => { const g = st.get('baza'); g.onsuccess = () => done(g.result || null); }); },
+    saveFolder(handle) { return inDb('readwrite', (st) => { if (handle) st.put(handle, 'folder'); else { st.delete('folder'); st.delete('baza'); } }); },
+    loadFolder() { return inDb('readonly', (st, done) => { const g = st.get('folder'); g.onsuccess = () => done(g.result || null); }); },
     putFile(rec) {
       if (!rec || !rec.id || !rec.iv || !(rec.ct instanceof Blob)) return Promise.reject(new Error('Odmowa zapisu niezaszyfrowanego pliku.'));
       return inDb('readwrite', (st) => { st.put(rec, rec.id); }, [DB_FILES]);
@@ -416,6 +433,104 @@
       pos += f.rozmiar;
     }
     return { sealed: head.sejf, files };
+  }
+
+  // ---------- dwa komputery: łączenie zmian (etap 3, 29.12.2026) ----------
+  // Wspólny plik leży np. na pendrivie. Porównujemy trzy stany: bazę (co było w pliku po ostatniej synchronizacji
+  // TEGO komputera), Teczkę tutaj i Teczkę z pliku. Zasada: nic nie ginie po cichu – gdy obie osoby zmieniły to samo,
+  // zostaje nowsza wersja, a druga trafia do `konflikty` albo jako osobny wpis. Szkice zostają na swoim komputerze.
+  const SYNC_NAME = 'Teczka-wspolna.teczka';
+  const isObj = (x) => !!x && typeof x === 'object' && !Array.isArray(x);
+  const isEmpty = (x) => x == null || x === '' || (Array.isArray(x) && !x.length);
+  function same(a, b) {
+    if (a === b) return true;
+    if (Array.isArray(a)) return Array.isArray(b) && a.length === b.length && a.every((x, i) => same(x, b[i]));
+    if (!isObj(a) || !isObj(b)) return isEmpty(a) && isEmpty(b);
+    return [...new Set([...Object.keys(a), ...Object.keys(b)])].every(k => k === 'zmieniono' || same(a[k], b[k]));
+  }
+  function forSync(vault) {
+    const v = Object.assign({}, vault, { settings: Object.assign({}, vault.settings) });
+    ['szkicGrupy', 'syncPlik'].forEach(k => { delete v[k]; });
+    ['ostatniaKopia', 'ostatniaSync'].forEach(k => { delete v.settings[k]; });
+    v.children = (vault.children || []).map(c => { const x = Object.assign({}, c); delete x.szkice; return x; });
+    return v;
+  }
+  const POLA = { imie: 'imię', nazwisko: 'nazwisko', zdrobnienie: 'zdrobnienie', dataUr: 'data urodzenia', grupa: 'grupa', plec: 'płeć', orzeczenie: 'rodzaj orzeczenia', rozpoznanie: 'opis funkcjonowania', mocneStrony: 'mocne strony', trudnosci: 'trudności', zalecenia: 'zalecenia', tekst: 'treść', status: 'stan celu', kat: 'kategoria', naglowki: 'nagłówki wzoru', nazwa: 'nazwa' };
+  const isIdList = (a) => Array.isArray(a) && a.length > 0 && a.every(x => isObj(x) && x.id);
+
+  function mergeValue(base, loc, rem, key, ctx) {
+    if (same(loc, rem)) return loc;
+    if (base !== undefined && same(base, loc)) return rem;
+    if (base !== undefined && same(base, rem)) return loc;
+    if ((isIdList(loc) || isIdList(rem)) && Array.isArray(loc || []) && Array.isArray(rem || [])) return mergeList(base, loc || [], rem || [], key, ctx);
+    if (Array.isArray(loc) && Array.isArray(rem)) { // proste listy, np. programy
+      const b = Array.isArray(base) ? base : [];
+      return [...new Set([...loc, ...rem])].filter(x => !b.includes(x) || (loc.includes(x) && rem.includes(x)));
+    }
+    if (isObj(loc) && isObj(rem) && key !== 'oryginal') return mergeObject(isObj(base) ? base : undefined, loc, rem, ctx);
+    if (isEmpty(loc)) return rem;
+    if (isEmpty(rem)) return loc;
+    // Prywatność przed wygodą: „nie do AI” i lista ukrywanych słów nigdy nie słabną przy łączeniu.
+    if (key === 'kat' && (loc === 'rodzic' || rem === 'rodzic')) return 'rodzic';
+    if (key === 'ukryj') return [...new Set((loc + '\n' + rem).split('\n').map(s => s.trim()).filter(Boolean))].join('\n');
+    const [win, lose] = ctx.remNewer ? [rem, loc] : [loc, rem];
+    ctx.konflikty.push({ id: uid(), dziecko: ctx.dziecko, pole: POLA[key] || key, tekst: typeof lose === 'string' ? lose : (lose && lose.nazwa) || JSON.stringify(lose), data: nowIso() });
+    return win;
+  }
+  function mergeObject(base, loc, rem, ctx) {
+    const out = {};
+    [...new Set([...Object.keys(loc), ...Object.keys(rem)])].forEach(k => {
+      if (k === 'zmieniono') { out[k] = String(loc[k] || '') > String(rem[k] || '') ? loc[k] : rem[k]; return; }
+      if (k === 'utworzono' || k === 'id') { out[k] = loc[k] || rem[k]; return; }
+      const v = mergeValue(base ? (base[k] === undefined ? null : base[k]) : undefined, loc[k], rem[k], k, ctx);
+      if (v !== undefined) out[k] = v;
+    });
+    return out;
+  }
+  // Wpis, dokument albo pismo zmienione po obu stronach: zostają OBIE wersje, każda jako osobna pozycja.
+  const KEEP_BOTH = { notatki: 'tekst', wygenerowane: 'html', dokumenty: 'oryginal' };
+  function mergeList(base, loc, rem, key, ctx) {
+    const b = new Map((Array.isArray(base) ? base : []).map(x => [x.id, x]));
+    const r = new Map(rem.map(x => [x.id, x]));
+    const l = new Set(loc.map(x => x.id));
+    const out = [];
+    loc.forEach(x => {
+      const y = r.get(x.id), z = b.get(x.id);
+      if (!y) { if (!z || !same(z, x)) out.push(x); return; } // skasowane tam, a tu nietknięte → znika
+      const c = key === 'children' ? { konflikty: ctx.konflikty, dziecko: fullName(x) || fullName(y), remNewer: String(y.zmieniono || '') > String(x.zmieniono || '') } : ctx;
+      const f = KEEP_BOTH[key];
+      if (f && !isEmpty(x[f]) && !isEmpty(y[f]) && !same(x[f], y[f]) && !(z && (same(z[f], x[f]) || same(z[f], y[f])))) {
+        const secret = key === 'notatki' && [x, y].some(n => n.kat === 'rodzic') ? { kat: 'rodzic' } : {};
+        out.push(Object.assign({}, x, secret), Object.assign({}, y, secret, { id: uid() }));
+        return;
+      }
+      out.push(mergeValue(z, x, y, key, c));
+    });
+    rem.forEach(y => { if (!l.has(y.id) && !(b.has(y.id) && same(b.get(y.id), y))) out.push(y); });
+    return ['notatki', 'wygenerowane'].includes(key) ? out.sort((p, q) => String(q.data).localeCompare(String(p.data))) : out;
+  }
+
+  // Zwraca Teczkę do zapisania tutaj. Plik na pendrive to forSync() z tego wyniku.
+  function syncMerge(base, local, remote) {
+    const loc = forSync(local);
+    const wl = local.wersje || [], wr = (remote && remote.wersje) || [];
+    const wersje = [uid(), ...new Set([...wr, ...wl])].slice(0, 500);
+    if (!remote) return { vault: Object.assign({}, local, { wersje }), konflikty: 0, przyszlo: false };
+    // Baza jest ważna tylko dla pliku, który z niej powstał. Przy starszym albo innym pliku „brak wpisu” nie znaczy
+    // „skasowano”, więc wtedy tylko dokładamy.
+    const b = base && (base.wersje || [])[0] && wr.includes(base.wersje[0]) ? forSync(base) : undefined;
+    const rem = forSync(remote);
+    [loc, rem, b].forEach(v => { if (v) delete v.wersje; });
+    const newest = (v) => (v.children || []).reduce((m, c) => String(c.zmieniono || '') > m ? String(c.zmieniono) : m, '');
+    const ctx = { konflikty: [], dziecko: '', remNewer: newest(rem) > newest(loc) };
+    const m = mergeObject(b, loc, rem, ctx);
+    m.konflikty = [...ctx.konflikty, ...(m.konflikty || [])];
+    const drafts = new Map((local.children || []).map(c => [c.id, c.szkice]));
+    m.children = (m.children || []).map(c => Object.assign({}, c, { szkice: drafts.get(c.id) || {} }));
+    m.wersje = wersje;
+    if (local.szkicGrupy) m.szkicGrupy = local.szkicGrupy;
+    ['ostatniaKopia', 'ostatniaSync'].forEach(k => { if (local.settings && local.settings[k]) m.settings[k] = local.settings[k]; });
+    return { vault: migrate(m), konflikty: ctx.konflikty.length, przyszlo: !same(loc, Object.assign(forSync(m), { wersje: undefined })) };
   }
 
   // ---------- przypomnienie o kopii zapasowej ----------
@@ -709,31 +824,47 @@
 
   // Notatki z obserwacji (najnowsze najpierw), już bez imion – materiał źródłowy dla dokumentu.
   const forAi = (n) => (KATEGORIE.find(k => k.id === n.kat) || {}).ai !== false;
-  function notesText(child, limit) {
-    return (child.notatki || [])
-      .filter(forAi)
-      .sort((a, b) => String(b.data).localeCompare(String(a.data)))
-      .slice(0, limit || 20)
-      .map(n => `- ${formatDatePl(n.data) || 'bez daty'}${n.kat ? ` (${katLabel(n.kat)})` : ''}: ${scrub(n.tekst, child)}`)
-      .join('\n');
+  // sel: { od, do } – okres, { ids } – wskazane wpisy; bez wyboru 20 najnowszych. Nadmiar odcinamy od najstarszych.
+  const NOTES_CHARS = 12000;
+  function pickNotes(child, sel, limit) {
+    const o = sel || {};
+    const all = (child.notatki || []).filter(forAi)
+      .filter(n => (!o.ids || o.ids.includes(n.id)) && (!o.od || String(n.data) >= o.od) && (!o.do || String(n.data) <= o.do))
+      .sort((a, b) => String(b.data).localeCompare(String(a.data)));
+    const max = limit || (o.ids || o.od || o.do ? 400 : 20);
+    const lines = [];
+    let size = 0;
+    for (const n of all) {
+      if (lines.length >= max) break;
+      const line = `- ${formatDatePl(n.data) || 'bez daty'}${n.kat ? ` (${katLabel(n.kat)})` : ''}: ${scrub(n.tekst, child)}`;
+      if (lines.length && size + line.length > NOTES_CHARS) break;
+      lines.push(line); size += line.length + 1;
+    }
+    return { text: lines.join('\n').slice(0, NOTES_CHARS), uzyte: lines.length, wszystkie: all.length };
   }
+  const notesText = (child, limit, sel) => pickNotes(child, sel, limit).text;
 
   // Dane wejściowe dla EduAsystentDocs.buildUserPrompt – WYŁĄCZNIE pola bez tożsamości.
   // Imię, nazwisko, zdrobnienie, data urodzenia, grupa, numery dokumentów, poradnie i daty ważności nie wychodzą.
+  const FILES_CHARS = 24000; // tyle bierze EduAsystentDocs.buildUserPrompt
   function aiInput(child, opts) {
     const c = child || {};
     const o = opts || {};
     const age = ageYears(c.dataUr, o.now);
     const ageTxt = age === '' ? '' : `Wiek: ${age} ${age === 1 ? 'rok' : (age % 10 >= 2 && age % 10 <= 4 && (age % 100 < 10 || age % 100 >= 20)) ? 'lata' : 'lat'}. `;
     const programy = (c.programy || []).map(p => (PROGRAMY.find(x => x.id === p) || {}).label).filter(Boolean);
-    const files = [
+    // Kolejność = ważność: to, co nauczyciel dopisał do TEGO dokumentu, idzie pierwsze, a dokumenty dostają resztę miejsca.
+    const notes = o.withNotes !== false ? notesText(c, o.notesLimit, o.notes) : '';
+    const goals = o.withGoals !== false ? goalsText(c) : '';
+    const head = [
+      o.extra ? `DODATKOWE INFORMACJE OD NAUCZYCIELA:\n${scrub(o.extra, c)}` : '',
       programy.length ? `OBJĘTE FORMY WSPARCIA: ${programy.join('; ')}` : '',
       c.zalecenia ? `ZALECENIA Z ORZECZENIA / OPINII (przepisane przez nauczyciela):\n${scrub(c.zalecenia, c)}` : '',
-      o.withNotes !== false && (c.notatki || []).some(forAi) ? `NOTATKI Z OBSERWACJI:\n${notesText(c, o.notesLimit)}` : '',
-      o.withGoals !== false && goalsText(c) ? `CELE I POSTĘPY (oceny nauczyciela: ${POZIOMY.join(' → ')}):\n${goalsText(c)}` : '',
-      o.withDocs !== false && (c.dokumenty || []).some(d => d && d.tekst) ? `TREŚĆ DOKUMENTÓW DZIECKA (orzeczenia, opinie, programy – bez danych osobowych):\n${docsText(c, o.docsLimit)}` : '',
-      o.extra ? `DODATKOWE INFORMACJE OD NAUCZYCIELA:\n${scrub(o.extra, c)}` : ''
+      notes ? `NOTATKI Z OBSERWACJI:\n${notes}` : '',
+      goals ? `CELE I POSTĘPY (oceny nauczyciela: ${POZIOMY.join(' → ')}):\n${goals}` : ''
     ].filter(Boolean).join('\n\n');
+    const docs = o.withDocs !== false ? docsText(c, Math.min(o.docsLimit || 18000, FILES_CHARS - head.length - 400), o.docIds) : '';
+    const files = [head, docs ? `TREŚĆ DOKUMENTÓW DZIECKA (orzeczenia, opinie, programy – bez danych osobowych):\n${docs}` : ''].filter(Boolean).join('\n\n');
     const common = {
       diagnoza: (ageTxt + scrub(c.rozpoznanie, c)).trim(),
       mocneStrony: scrub(c.mocneStrony, c),
@@ -744,7 +875,7 @@
       return Object.assign({ module: 'wwrd', docType: o.docType, ageGroup: age === '' ? '' : String(age), cel: scrub(o.cel, c) }, common);
     }
     return Object.assign({
-      module: 'dokumenty', docType: o.docType, etap: 'przedszkole', klasa: '',
+      module: 'dokumenty', docType: o.tytul ? scrub(o.tytul, c) : o.docType, etap: 'przedszkole', klasa: '',
       oddzial: o.oddzial || 'specjalny', orzeczenie: c.orzeczenie || '',
       plec: c.plec === 'k' ? 'uczennica' : c.plec === 'm' ? 'uczen' : ''
     }, common);
@@ -935,18 +1066,40 @@
   }
 
   // Treść wczytanych dokumentów jako materiał źródłowy do nowych dokumentów – po anonimizacji, z limitem długości.
-  function docsText(child, limit) {
-    const max = limit || 18000;
-    let left = max;
-    const parts = [];
-    (child.dokumenty || []).filter(d => d && d.tekst).forEach(d => {
-      if (left < 400) return;
+  // Które dokumenty zmieszczą się w całości, a które nie – interfejs mówi o tym wprost.
+  function pickDocs(child, limit, ids) {
+    let left = limit == null ? 18000 : limit;
+    const parts = [], uciete = [], pominiete = [];
+    (child.dokumenty || []).filter(d => d && d.tekst && (!ids || ids.includes(d.id))).forEach(d => {
       const label = (RODZAJE_DOKUMENTOW.find(r => r.id === d.rodzaj) || {}).label || 'Dokument';
-      const body = anonymizeDocText(d.tekst, child).slice(0, Math.min(8000, left));
-      left -= body.length;
+      if (left < 400) return pominiete.push(d.id);
+      const full = anonymizeDocText(d.tekst, child);
+      const body = full.slice(0, Math.min(ids && ids.length === 1 ? left : 8000, left));
+      if (body.length < full.length) uciete.push(d.id);
+      left -= body.length + label.length + 12;
       parts.push(`--- ${label} ---\n${body}`);
     });
-    return parts.join('\n\n');
+    return { text: parts.join('\n\n'), uciete, pominiete };
+  }
+  const docsText = (child, limit, ids) => pickDocs(child, limit, ids).text;
+
+  // Zmyślone dziecko do ćwiczeń – żadnych prawdziwych danych.
+  function practiceChild(todayIso) {
+    const [yy, mm, dd] = String(todayIso).split('-').map(Number);
+    const base = new Date(yy, mm - 1, dd, 12);
+    const day = (n) => { const d = new Date(base.getTime()); d.setDate(d.getDate() - n); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
+    return Object.assign(newChild(), {
+      cwiczenie: true, imie: 'Zosia', nazwisko: 'Ćwiczebna', plec: 'k', dataUr: `${base.getFullYear() - 5}-04-12`, grupa: 'ćwiczenia', programy: ['ks'],
+      rozpoznanie: 'Zosia mówi pojedyncze słowa, chętniej pokazuje obrazki. Źle znosi hałas i nagłe zmiany.',
+      mocneStrony: 'Lubi muzykę i układanki, dobrze pamięta kolejność czynności.', trudnosci: 'Zmiana aktywności, głośne sytuacje w grupie, proszenie o pomoc.',
+      notatki: [
+        { id: uid(), data: day(2), kat: 'komunikacja', tekst: 'Przy śniadaniu Zosia sama podała obrazek „pić”. Bez podpowiedzi.' },
+        { id: uid(), data: day(5), kat: 'emocje', tekst: 'Podczas głośnej zabawy zatkała uszy i odeszła do kącika. Po 5 minutach wróciła sama.' },
+        { id: uid(), data: day(9), kat: 'samodzielnosc', tekst: 'Umyła ręce według planu obrazkowego, jedna podpowiedź przy mydle.' },
+        { id: uid(), data: day(12), kat: 'rodzic', tekst: 'Mama mówi, że w domu też używają obrazków.' }
+      ],
+      cele: [{ id: uid(), tekst: 'Prosi o picie, podając obrazek', kat: 'komunikacja', status: 'aktywny', utworzono: day(60), oceny: [{ id: uid(), data: day(2), poziom: 4, tekst: '' }, { id: uid(), data: day(55), poziom: 2, tekst: '' }] }]
+    });
   }
 
   // Pytanie o radę (EduSosPrompts): opis sytuacji bez imion + wiek.
@@ -986,7 +1139,7 @@
     toB64, fromB64, createSession, addPassword, changePassword, removePassword, slotLabel, seal, open,
     emptyVault, newChild, migrate, fullName, uid,
     parseDate, ageYears, daysUntil, deadlines, alerts, formatDatePl,
-    nameVariants, withContext, scrub, notesText, store, backupStatus, BACKUP_DAYS,
+    nameVariants, withContext, scrub, notesText, pickNotes, pickDocs, practiceChild, openWith, SYNC_NAME, same, forSync, syncMerge, store, backupStatus, BACKUP_DAYS,
     KATEGORIE, POZIOMY, STATUSY_CELU, TYPY_ZDARZEN, katLabel, goalRatings, goalProgress, parseGoals, timeline, addGroupEntry, goalsText, forAi,
     MAX_FILE, sealFile, openFile, fileIds, packBackup, unpackBackup, aiInput, adviceText, leaks,
     findDate, peselValid, birthFromPesel, detectDocType, detectOrzeczenie, extractIdentity, stripPersonalLines,

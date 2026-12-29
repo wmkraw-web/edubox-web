@@ -440,6 +440,124 @@ test('pliki w bazie: wczytanie kopii podmienia całość, sprzątanie usuwa tylk
   assert(!(await P.store.load()) && !(await P.store.getFile('n1')), 'usuwanie wszystkiego');
 }));
 
+// ---------- etap 3 (29.12.2026): dwa komputery, wybór źródeł ----------
+// Udaje dwa komputery i jeden plik na pendrivie – dokładnie w tej kolejności co strona.
+const kopiaJson = (x) => JSON.parse(JSON.stringify(x));
+const komputer = (v) => ({ v: P.migrate(kopiaJson(v)), baza: null });
+const pendrive = () => ({ plik: null });
+function sync(k, p) {
+  const r = P.syncMerge(k.baza, k.v, p.plik && P.migrate(kopiaJson(p.plik)));
+  k.v = r.vault; p.plik = kopiaJson(P.forSync(k.v)); k.baza = kopiaJson(p.plik);
+  return r;
+}
+const zPliku = (p) => ({ v: P.migrate(kopiaJson(p.plik)), baza: kopiaJson(p.plik) });
+const bezWersji = (k) => Object.assign(P.forSync(k.v), { wersje: null });
+const tesame = (k, w) => P.same(bezWersji(k), bezWersji(w));
+const teraz = (n) => new Date(Date.UTC(2026, 11, 29, 8, n)).toISOString();
+const startV = () => ({ children: [{ id: 'a', imie: 'Ala', nazwisko: 'Nowa', rozpoznanie: 'opis', programy: ['ks'], zmieniono: teraz(0), notatki: [{ id: 'n1', data: '2026-12-01', tekst: 'pierwszy' }], dokumenty: [{ id: 'd1', rodzaj: 'opinia' }] }, { id: 'b', imie: 'Bartek', zmieniono: teraz(0) }] });
+const para = () => { const p = pendrive(), k = komputer(startV()); sync(k, p); return [k, zPliku(p), p]; };
+
+test('dwa komputery: wpisy z obu stron są u obojga, skasowany wpis nie wraca', () => {
+  const [k, w, p] = para();
+  k.v.children[0].notatki.unshift({ id: 'n2', data: '2026-12-02', tekst: 'od Kasi' });
+  w.v.children[0].notatki = [{ id: 'n3', data: '2026-12-03', tekst: 'od drugiej osoby' }];
+  w.v.children = w.v.children.filter(c => c.id !== 'b');
+  sync(k, p); sync(w, p); sync(k, p);
+  assert(k.v.children.length === 1 && k.v.children[0].notatki.map(n => n.id).join() === 'n3,n2', JSON.stringify(k.v.children));
+  assert(tesame(k, w) && !(k.v.konflikty || []).length, 'różne Teczki albo fałszywy konflikt');
+});
+test('dwa komputery: to samo pole zmienione tu i tu – nowsze zostaje, starsze widać w konfliktach', () => {
+  const [k, w, p] = para();
+  Object.assign(k.v.children[0], { rozpoznanie: 'opis Kasi', zmieniono: teraz(5) });
+  Object.assign(w.v.children[0], { rozpoznanie: 'opis drugi', trudnosci: 'hałas', zmieniono: teraz(9) });
+  sync(k, p); const r = sync(w, p); sync(k, p);
+  assert(r.konflikty === 1 && k.v.children[0].rozpoznanie === 'opis drugi' && k.v.children[0].trudnosci === 'hałas', JSON.stringify(k.v));
+  assert(k.v.konflikty[0].tekst === 'opis Kasi' && /Ala/.test(k.v.konflikty[0].dziecko) && w.v.konflikty.length === 1, 'przegrana wersja zginęła');
+});
+test('dwa komputery: ten sam wpis i ten sam plik zmienione po obu stronach – zostają obie wersje', () => {
+  const [k, w, p] = para();
+  k.v.children[0].notatki[0].tekst = 'wersja A'; w.v.children[0].notatki[0].tekst = 'wersja B'; w.v.children[0].notatki[0].kat = 'rodzic';
+  k.v.children[0].dokumenty[0].oryginal = { id: 'fA', nazwa: 'a.pdf' }; w.v.children[0].dokumenty[0].oryginal = { id: 'fB', nazwa: 'b.pdf' };
+  sync(k, p); sync(w, p); sync(k, p);
+  const c = k.v.children[0];
+  assert(c.notatki.map(n => n.tekst).sort().join() === 'wersja A,wersja B' && c.notatki.every(n => n.kat === 'rodzic'), JSON.stringify(c.notatki));
+  assert(P.fileIds([c]).sort().join() === 'fA,fB', 'zgubiony oryginał');
+});
+test('dwa komputery: skasowane tu, a zmienione tam → zostaje; szkice nie wychodzą z komputera', () => {
+  const [k, w, p] = para();
+  k.v.children = k.v.children.filter(c => c.id !== 'a');
+  w.v.children[0].notatki.push({ id: 'n9', data: '2026-12-09', tekst: 'ważne' });
+  w.v.children[0].szkice = { obserwacja: { tekst: 'niedokończone' } };
+  sync(k, p); sync(w, p);
+  assert(w.v.children.some(c => c.id === 'a') && !JSON.stringify(p.plik).includes('niedokończone'), 'skasowało zmienione dziecko albo wysłało szkic');
+  assert(w.v.children.find(c => c.id === 'a').szkice.obserwacja.tekst === 'niedokończone', 'zgubiony szkic');
+});
+test('dwa komputery: stary albo obcy plik na pendrivie niczego nie kasuje', () => {
+  const [k, w, p] = para();
+  const stary = kopiaJson(p.plik);
+  k.v.children[0].notatki.push({ id: 'n5', data: '2026-12-05', tekst: 'nowy' });
+  sync(k, p);
+  p.plik = stary; // ktoś wgrał stary plik
+  sync(k, p);
+  assert(k.v.children[0].notatki.some(n => n.id === 'n5') && k.v.children.length === 2 && !(k.v.konflikty || []).length, JSON.stringify(k.v));
+  p.plik = null; sync(k, p);
+  assert(p.plik.children[0].notatki.length === 2, 'nowy pendrive');
+  sync(w, p); assert(w.v.children[0].notatki.length === 2);
+});
+test('dwa komputery: lista „zawsze ukrywaj przed AI” sumuje się, nigdy nie skraca przez konflikt', () => {
+  const [k, w, p] = para();
+  k.v.settings.ukryj = 'Nowicka'; w.v.settings.ukryj = 'Wzorcowa';
+  sync(k, p); sync(w, p);
+  assert(/Nowicka/.test(w.v.settings.ukryj) && /Wzorcowa/.test(w.v.settings.ukryj));
+});
+test('dwa komputery: 300 losowych przebiegów – zgodne Teczki, żaden nowy wpis nie ginie', () => {
+  let seed = 7; const rnd = (n) => { seed = (seed * 1103515245 + 12345) % 2147483648; return Math.floor(seed / 65536) % n; };
+  for (let t = 0; t < 300; t++) {
+    const [k, w, p] = para();
+    const zywe = new Set(['n1']); let nr = 0;
+    for (let i = 0; i < 14; i++) {
+      const m = rnd(2) ? k : w, c = m.v.children[0], x = rnd(5);
+      if (x < 2) { const id = 't' + t + '-' + nr++; c.notatki.unshift({ id, data: '2026-12-1' + rnd(9), tekst: id }); zywe.add(id); c.zmieniono = teraz(i + 1); }
+      else if (x === 2 && c.notatki.length) { const j = rnd(c.notatki.length); zywe.delete(c.notatki[j].id); c.notatki.splice(j, 1); c.zmieniono = teraz(i + 1); }
+      else if (x === 3) { c.trudnosci = 'T' + i; c.zmieniono = teraz(i + 1); }
+      else sync(m, p);
+    }
+    sync(k, p); sync(w, p); sync(k, p);
+    assert(tesame(k, w), 'różne Teczki w przebiegu ' + t);
+    assert(k.v.children[0].notatki.map(n => n.id).sort().join() === [...zywe].sort().join(), 'wpisy w przebiegu ' + t);
+  }
+});
+test('plik z pendrive’a: otwiera go klucz tej samej Teczki, obcej – nie', async () => {
+  const s = await P.createSession('dobre-haslo-123'), obca = await P.createSession('dobre-haslo-123');
+  const plik = await P.seal({ syncPlik: true, children: [dz] }, s);
+  assert((await P.openWith(plik, s)).children[0].imie === 'Zofia');
+  let m = ''; try { await P.openWith(plik, obca); } catch (e) { m = e.message; }
+  assert(/innej Teczki/.test(m), m);
+});
+test('do AI: okres, wskazane wpisy i wskazane dokumenty – „Kontakt z rodzicem” nawet wskazany nie idzie', () => {
+  const t = (o) => P.aiInput(dz, Object.assign({ docType: 'ipet' }, o)).files;
+  assert(!/05\.10\.2026/.test(t({ notes: { od: '2026-08-01', do: '2026-09-30' } })) && /01\.09\.2026/.test(t({ notes: { od: '2026-08-01', do: '2026-09-30' } })), 'okres');
+  assert(!/rozwodzie/.test(t({ notes: { ids: ['1', '2'] } })) && /pokazała/.test(t({ notes: { ids: ['1', '2'] } })), 'wskazane');
+  const c = Object.assign({}, dz, { dokumenty: [{ id: 'x', rodzaj: 'opinia', tekst: 'Treść pierwsza' }, { id: 'y', rodzaj: 'ipet', tekst: 'Treść druga' }] });
+  const f = P.aiInput(c, { docType: 'ipet', docIds: ['y'] }).files;
+  assert(/druga/.test(f) && !/pierwsza/.test(f), 'dokumenty');
+});
+test('do AI: dopisek nauczyciela nigdy nie wypada przez limit, nadmiar wpisów jest policzony', () => {
+  const c = Object.assign({}, dz, { notatki: Array.from({ length: 300 }, (_, i) => ({ id: 'k' + i, data: '2026-10-01', tekst: 'obserwacja '.repeat(20) })), dokumenty: [1, 2, 3, 4].map(i => ({ id: 'q' + i, rodzaj: 'opinia', tekst: 'zalecenie '.repeat(900) })) });
+  const inp = P.aiInput(c, { docType: 'ipet', notes: { od: '2026-01-01' }, extra: 'NAJWAZNIEJSZE' });
+  assert(inp.files.length <= 24000 && /NAJWAZNIEJSZE/.test(AD.buildUserPrompt(inp)), 'długość ' + inp.files.length);
+  const n = P.pickNotes(c, { od: '2026-01-01' });
+  assert(n.uzyte < n.wszystkie && n.wszystkie === 300, JSON.stringify([n.uzyte, n.wszystkie]));
+  assert(P.pickDocs(c, 9000).uciete.length + P.pickDocs(c, 9000).pominiete.length === 4 - 0, 'policzone dokumenty');
+});
+test('własny dokument: tytuł bez imienia, instrukcja bez danych; dziecko do ćwiczeń jest zmyślone i pełne', () => {
+  const t = AD.buildUserPrompt(P.aiInput(dz, { docType: 'wlasny', tytul: 'Notatka o Zosi dla rodziców', extra: 'krótko' }));
+  assert(/RODZAJ DOKUMENTU: Notatka o \[imię\] dla rodziców/.test(t), t.slice(0, 200));
+  assert(/Państwo/.test(AD.buildFreeSystemPrompt({ length: 'zwiezle' })) && !/IPET – §/.test(AD.buildFreeSystemPrompt({})));
+  const c = P.practiceChild('2026-12-29');
+  assert(c.cwiczenie && c.notatki.length === 4 && c.notatki[0].data === '2026-12-27' && P.timeline(c).length === 6, JSON.stringify(c.notatki[0]));
+});
+
 // ---------- strona ----------
 const page = fs.readFileSync(path.join(ROOT, 'podopieczni.html'), 'utf8');
 test('strona: noindex i wykluczona z mapy strony', () => {
@@ -455,7 +573,7 @@ test('strona: sejf tylko zaszyfrowany (baza dostaje wyłącznie wynik seal, loca
   const saves = [...page.matchAll(/P\.store\.(?:save|replaceAll)\((\w+)/g)].map(m => m[1]);
   assert(saves.length > 0 && saves.every(s => s === 'sealed'), 'niezaszyfrowany zapis: ' + saves.join(' | '));
   assert(!/(?:localStorage|sessionStorage)\.setItem|indexedDB/.test(page), 'strona zapisuje dane z pominięciem P.store');
-  assert([...page.matchAll(/P\.store\.putFile\(([^;]{0,30})/g)].every(m => m[1].startsWith('await P.sealFile(')), 'plik zapisany bez szyfrowania');
+  assert([...page.matchAll(/P\.store\.putFile\(([^;]{0,30})/g)].every(m => m[1].startsWith('await P.sealFile(') || m[1].startsWith('f)')) && /for \(const f of plik\.files\)/.test(page), 'plik zapisany bez szyfrowania');
 });
 test('strona: biblioteki z CDN w przypiętych wersjach (także czytniki PDF/Word/OCR)', () => {
   const srcs = [...page.matchAll(/https:\/\/(?:unpkg\.com|cdn\.jsdelivr\.net|cdnjs\.cloudflare\.com)\/[^'"\s)]+/g)].map(m => m[0]);

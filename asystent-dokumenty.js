@@ -260,6 +260,14 @@ UKŁAD: <h1>Co dziś robiliśmy na zajęciach</h1> (bez metryczki – tylko kró
     return `Jesteś doświadczonym pedagogiem specjalnym i koordynatorem zespołu nauczycieli i specjalistów w polskiej szkole. Przygotowujesz profesjonalny dokument, który zespół może przyjąć po uzupełnieniu brakujących danych i podpisaniu.\n\n${know}\n\n${HTML_RULES}\n\n${STYLE_RULES}\n${length}${customHeadersRule(o.customHeaders)}`;
   }
 
+  // Dokument spoza listy (Teczka podopiecznych: „Własny dokument”) – tytuł i treść są w danych od nauczyciela.
+  function buildFreeSystemPrompt(opts) {
+    const o = opts || {};
+    const len = o.length === 'zwiezle' ? 'DŁUGOŚĆ: krótko, najwyżej 1 strona (ok. 200–350 słów).' : 'DŁUGOŚĆ: tyle, ile wymaga ten rodzaj dokumentu, zwykle 1–3 strony (ok. 400–1100 słów).';
+    return `Jesteś doświadczonym pedagogiem specjalnym w przedszkolu. Piszesz dokument, którego tytuł podano w polu „RODZAJ DOKUMENTU”, a oczekiwaną zawartość w „DODATKOWE INFORMACJE OD NAUCZYCIELA”. Sam dobierz układ typowy dla takiego dokumentu.
+Jeśli odbiorcą są rodzice: pisz prosto i życzliwie, bez żargonu, zwracaj się „Państwo”, zacznij od tego, co się udaje; pomiń metryczkę i tabelę podpisów, wystarczy miejsce na datę i podpis.\n\n${HTML_RULES}\n\n${STYLE_RULES}\n${len}${customHeadersRule(o.customHeaders)}`;
+  }
+
   const findLabel = (list, id) => (list.find(x => x.id === id) || {}).label || '';
 
   function buildUserPrompt(d) {
@@ -339,6 +347,6 @@ UKŁAD: <h1>Co dziś robiliśmy na zajęciach</h1> (bez metryczki – tylko kró
 
   root.EduAsystentDocs = {
     CHECKED, SCHOOL_YEAR, ETAPY, ODDZIALY, ORZECZENIA, DOC_TYPES, WWRD_DOC_TYPES,
-    buildSystemPrompt, buildUserPrompt, checkCompleteness
+    buildSystemPrompt, buildFreeSystemPrompt, buildUserPrompt, checkCompleteness
   };
 })(typeof window !== 'undefined' ? window : globalThis);

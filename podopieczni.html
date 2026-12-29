@@ -197,6 +197,7 @@
                     <img src="/podopieczni-icon-192.png" alt="" className="w-20 h-20 mb-4" />
                     <h1 className="text-3xl font-black mb-3">Teczka podopiecznych</h1>
                     <p className="text-slate-300 leading-relaxed mb-6">Dane dzieci, dokumenty, terminy i notatki z obserwacji – w jednym miejscu, <strong>tylko na tym komputerze</strong>, zaszyfrowane Twoim hasłem. Dokumenty (IPET, WOPFU, opinia, WWRD) pisze AI, ale dostaje wyłącznie opis bez imion i dat.</p>
+                    <JoinButton onImported={onImported} />
                     <form onSubmit={create} className="card p-6 space-y-5">
                         <div className="space-y-3">
                             <h2 className="font-black">1. Hasło codzienne</h2>
@@ -310,7 +311,7 @@
         // więc przeżywa zmianę zakładki, dziecka, blokadę i zamknięcie przeglądarki. Nigdy nie jest materiałem dla AI.
         function useDraft(child, set, key, initial) {
             const draft = Object.assign({}, initial, (child.szkice || {})[key]);
-            const patch = (p) => set(c => ({ szkice: Object.assign({}, c.szkice, { [key]: Object.assign({}, initial, (c.szkice || {})[key], p) }) }));
+            const patch = (p) => set(c => ({ szkice: Object.assign({}, c.szkice, { [key]: Object.assign({}, initial, (c.szkice || {})[key], typeof p === 'function' ? p(Object.assign({}, initial, (c.szkice || {})[key])) : p) }) }));
             const clear = () => set(c => { const n = Object.assign({}, c.szkice); delete n[key]; return { szkice: n }; });
             return [draft, patch, clear];
         }
@@ -728,42 +729,80 @@
             );
         }
 
-        function TabGeneruj({ child, ctx, set, settings }) {
+        function TabGeneruj({ child, ctx, set, settings, setSettings }) {
             const defaultModule = child.programy.includes('wwrd') && !child.programy.includes('ks') ? 'wwrd' : 'dokumenty';
             const [d, patch, clearDraft] = useDraft(child, set, 'generuj', {
                 module: defaultModule, docType: defaultModule === 'wwrd' ? 'ipww' : 'ipet', length: 'epic', withNotes: true, withGoals: true, withDocs: true,
+                noteMode: '', od: '', doDnia: '', noteIds: [], docsOff: [], tytul: '',
                 extra: '', cel: '', headers: '', html: '', meta: null, zapisId: '', zapisany: false
             });
-            const { module, docType, length, withNotes, withGoals, withDocs, extra, cel, headers } = d;
+            const { module, docType, length, withNotes, withGoals, withDocs, extra, cel, headers, noteMode, od, doDnia, noteIds, docsOff, tytul } = d;
             const setField = (k) => (v) => patch({ [k]: v });
             const setLength = setField('length'), setWithNotes = setField('withNotes'), setWithDocs = setField('withDocs');
             const setExtra = setField('extra'), setCel = setField('cel'), setHeaders = setField('headers'), setDocType = setField('docType');
             const pickModule = (m, t) => patch({ module: m, docType: t });
-            const docsWithText = child.dokumenty.filter(x => x && x.tekst).length;
+            const own = module === 'wlasny';
+            const docsWithText = child.dokumenty.filter(x => x && x.tekst);
+            const docIds = docsWithText.filter(x => !docsOff.includes(x.id)).map(x => x.id);
+            const mozliwe = child.notatki.filter(P.forAi).sort((a, b) => String(b.data).localeCompare(String(a.data)));
+            const noteSel = noteMode === 'okres' ? { od, do: doDnia } : noteMode === 'wybrane' ? { ids: noteIds } : null;
+            const wzory = settings.wzory || [];
+            const [wzorMsg, setWzorMsg] = useState('');
+            const wzorRef = useRef(null);
+            const saveWzor = () => {
+                const nazwa = (window.prompt('Nazwa wzoru, np. „WOPFU – nasze przedszkole”:') || '').trim();
+                if (!nazwa) return;
+                setSettings(s => ({ wzory: [...(s.wzory || []).filter(w => w.nazwa !== nazwa), { id: P.uid(), nazwa, naglowki: headers.trim() }] }));
+                setWzorMsg('Wzór zapisany – jest dostępny przy każdym dziecku.');
+            };
+            // Z druku placówki (Word) bierzemy tylko nagłówki. Plik nie opuszcza komputera.
+            const readWzor = async (e) => {
+                const f = e.target.files && e.target.files[0];
+                e.target.value = '';
+                if (!f) return;
+                setWzorMsg('Czytam nagłówki…');
+                try {
+                    if (extOf(f.name) !== 'docx') throw new Error('Wybierz plik Word (.docx).');
+                    await loadScript(LIBS.mammoth);
+                    const r = await window.mammoth.convertToHtml({ arrayBuffer: await f.arrayBuffer() });
+                    const doc = new DOMParser().parseFromString(sanitize(r.value), 'text/html');
+                    const txt = (el) => el.textContent.replace(/\s+/g, ' ').trim();
+                    let h = [...doc.querySelectorAll('h1,h2,h3')].map(txt);
+                    if (h.filter(Boolean).length < 3) h = [...doc.querySelectorAll('p')].filter(p => p.querySelector('strong') && txt(p) === [...p.querySelectorAll('strong')].map(txt).join(' ').trim()).map(txt);
+                    h = [...new Set(h.filter(x => x && x.length <= 140))].slice(0, 60);
+                    if (!h.length) throw new Error('W tym pliku nie ma nagłówków do odczytania – przepisz je ręcznie.');
+                    patch({ headers: h.join('\n') });
+                    setWzorMsg(`Odczytano nagłówków: ${h.length}. Usuń te, które nie są częścią dokumentu, i zapisz wzór.`);
+                } catch (x) { setWzorMsg(x.message); }
+            };
             const [live, setLive] = useState('');
             const [streaming, setStreaming] = useState(false);
             const [err, setErr] = useState('');
             const paperRef = useRef(null);
-            const types = module === 'wwrd' ? AD.WWRD_DOC_TYPES : AD.DOC_TYPES;
+            const types = own ? [] : module === 'wwrd' ? AD.WWRD_DOC_TYPES : AD.DOC_TYPES;
 
             // Nagłówki z druku placówki też wpisuje człowiek i trafiają też do instrukcji systemowej – muszą być bez danych.
             const cleanHeaders = P.scrub(headers, ctx);
-            const input = Object.assign(P.aiInput(ctx, { module, docType, withNotes, withGoals, withDocs, extra, cel, oddzial: settings.oddzial }), { customHeaders: cleanHeaders });
+            const notes = withNotes ? P.pickNotes(ctx, noteSel) : { uzyte: 0, wszystkie: 0 };
+            const opts = { module, docType, tytul: own ? (tytul || 'Dokument') : '', withNotes, withGoals, withDocs, notes: noteSel, docIds, extra, cel, oddzial: settings.oddzial };
+            const input = Object.assign(P.aiInput(ctx, opts), { customHeaders: cleanHeaders });
+            const docsFit = withDocs && docIds.length ? P.pickDocs(ctx, Math.min(18000, 23600 - P.aiInput(ctx, Object.assign({}, opts, { withDocs: false })).files.length), docIds) : { uciete: [], pominiete: [] };
             const userPrompt = AD.buildUserPrompt(input);
 
             const run = async () => {
                 setErr('');
+                if (own && !tytul.trim()) return setErr('Wpisz, jaki dokument ma powstać.');
                 if (IS_LOCAL) return setErr('Plik otwarty lokalnie – AI działa tylko na eduboxpro.pl.');
                 if (d.html && !d.zapisany && !window.confirm('Poprzedni dokument nie jest zapisany w Historii. Napisać nowy i go zastąpić?')) return;
-                const system = AD.buildSystemPrompt({ module, docType, length, customHeaders: cleanHeaders });
+                const system = own ? AD.buildFreeSystemPrompt({ length, customHeaders: cleanHeaders }) : AD.buildSystemPrompt({ module, docType, length, customHeaders: cleanHeaders });
                 try {
                     assertNoLeak(userPrompt, ctx); // w instrukcji systemowej jedyny tekst od człowieka to cleanHeaders
                     if (cleanHeaders) assertNoLeak(cleanHeaders, ctx);
                     setLive(''); setStreaming(true);
-                    const res = await askAi({ system, prompt: userPrompt, temperature: 0.4, model: STRONG_DOCS.includes(docType) ? 'strong' : 'balanced', verbosity: length === 'zwiezle' ? 'low' : undefined }, (t) => setLive(t));
+                    const res = await askAi({ system, prompt: userPrompt, temperature: 0.4, model: own || STRONG_DOCS.includes(docType) ? 'strong' : 'balanced', verbosity: length === 'zwiezle' ? 'low' : undefined }, (t) => setLive(t));
                     if (!res.text.trim()) throw new Error('AI nie zwróciło treści. Spróbuj ponownie za chwilę.');
                     const html = sanitize(DT.markPlaceholders(fillChild(DT.normalize(res.text), child)));
-                    patch({ html, meta: { module, docType, interrupted: res.interrupted }, zapisId: '', zapisany: false });
+                    patch({ html, meta: { module, docType: own ? tytul.trim() : docType, interrupted: res.interrupted }, zapisId: '', zapisany: false });
                 } catch (e) { setErr(e.message); }
                 finally { setStreaming(false); }
             };
@@ -773,7 +812,7 @@
             const html = streaming ? DT.markPlaceholders(fillChild(DT.normalize(live), child)) : d.html;
             const check = doneMeta && doneMeta.module === 'dokumenty' ? AD.checkCompleteness(doneMeta.docType, DT.headingsOf(d.html)) : null;
             const exportHtml = () => sanitize(paperRef.current ? paperRef.current.innerHTML : html);
-            const label = doneMeta ? docLabel(doneMeta.module, doneMeta.docType) : docLabel(module, docType);
+            const label = doneMeta ? docLabel(doneMeta.module, doneMeta.docType) : docLabel(module, own ? tytul : docType);
             const filename = fileSafe(label + '-' + P.fullName(child));
             const saved = d.zapisany;
             // Ponowny zapis po poprawkach aktualizuje ten sam wpis w Historii, zamiast robić drugi.
@@ -790,19 +829,50 @@
                     <div className="flex flex-wrap gap-2">
                         <button className="tab border border-slate-700" aria-pressed={module === 'dokumenty'} onClick={() => pickModule('dokumenty', 'ipet')}>Dokumenty przedszkola (KS)</button>
                         <button className="tab border border-slate-700" aria-pressed={module === 'wwrd'} onClick={() => pickModule('wwrd', 'ipww')}>WWRD / „Za życiem”</button>
+                        <button className="tab border border-slate-700" aria-pressed={own} onClick={() => pickModule('wlasny', 'wlasny')}>Własny dokument</button>
                     </div>
                     <div className="grid sm:grid-cols-2 gap-4">
-                        <Field label="Dokument"><select className="field" value={docType} onChange={e => setDocType(e.target.value)}>{types.map(t => <option key={t.id} value={t.id}>{t.full || t.label}</option>)}</select></Field>
+                        {own ? <Field label="Jaki dokument?" ai><input className="field" value={tytul} onChange={e => patch({ tytul: e.target.value })} placeholder="np. Notatka dla rodziców po semestrze" list="wlasne-dokumenty" /><datalist id="wlasne-dokumenty">{['Notatka dla rodziców o postępach', 'Sprawozdanie z pracy z dzieckiem za półrocze', 'Opis funkcjonowania dziecka na zebranie zespołu', 'Podsumowanie miesiąca', 'Wskazówki do pracy w domu'].map(x => <option key={x} value={x} />)}</datalist></Field>
+                        : <Field label="Dokument"><select className="field" value={docType} onChange={e => setDocType(e.target.value)}>{types.map(t => <option key={t.id} value={t.id}>{t.full || t.label}</option>)}</select></Field>}
                         <Field label="Długość"><select className="field" value={length} onChange={e => setLength(e.target.value)}><option value="epic">pełny dokument dla zespołu</option><option value="zwiezle">wersja zwięzła</option></select></Field>
                     </div>
                     {module === 'wwrd' && <Field label="Cel zajęć / temat (opcjonalnie)" ai><input className="field" value={cel} onChange={e => setCel(e.target.value)} placeholder="np. wskazywanie obrazków, naśladowanie ruchów" /></Field>}
-                    <Field label="Dodatkowe informacje do tego dokumentu (opcjonalnie)" ai><textarea className="field" value={extra} onChange={e => setExtra(e.target.value)} placeholder="np. postępy od ostatniej oceny, ustalenia z rodzicami" /></Field>
-                    <details className="text-sm"><summary className="cursor-pointer text-slate-400 font-bold">Własny wzór placówki (nagłówki z druku przedszkola)</summary>
-                        <textarea className="field mt-2" value={headers} onChange={e => setHeaders(e.target.value)} placeholder={'Każdy nagłówek w osobnej linii, np.\nInformacje o dziecku\nCele\nFormy pomocy'} />
+                    <Field label={own ? 'Co ma się w nim znaleźć, dla kogo jest' : 'Dodatkowe informacje do tego dokumentu (opcjonalnie)'} ai><textarea className="field" value={extra} onChange={e => setExtra(e.target.value)} placeholder="np. postępy od ostatniej oceny, ustalenia z rodzicami" /></Field>
+                    <details className="text-sm" open={!!headers || undefined}><summary className="cursor-pointer text-slate-400 font-bold">Własny wzór placówki (nagłówki z druku przedszkola)</summary>
+                        <div className="space-y-3 mt-2">
+                            {wzory.length > 0 && <div className="flex flex-wrap gap-2">{wzory.map(w => <span key={w.id} className="inline-flex items-center gap-1"><button type="button" className="tab border border-slate-700" aria-pressed={headers.trim() === w.naglowki} onClick={() => patch({ headers: w.naglowki })}>{w.nazwa}</button><button type="button" className="text-slate-500 hover:text-red-300" aria-label={'Usuń wzór ' + w.nazwa} onClick={() => window.confirm(`Usunąć wzór „${w.nazwa}”?`) && setSettings(s => ({ wzory: s.wzory.filter(x => x.id !== w.id) }))}><i className="ph-bold ph-x"></i></button></span>)}</div>}
+                            <textarea className="field" value={headers} onChange={e => setHeaders(e.target.value)} placeholder={'Każdy nagłówek w osobnej linii, np.\nInformacje o dziecku\nCele\nFormy pomocy'} />
+                            <div className="flex flex-wrap gap-2">
+                                <button type="button" className="btn btn-soft" onClick={() => wzorRef.current.click()}><i className="ph-bold ph-file-doc"></i>Odczytaj z pliku Word</button>
+                                <button type="button" className="btn btn-soft" disabled={!headers.trim()} onClick={saveWzor}><i className="ph-bold ph-floppy-disk"></i>Zapisz wzór na stałe</button>
+                                {headers && <button type="button" className="btn btn-soft" onClick={() => patch({ headers: '' })}>Bez wzoru</button>}
+                                <input ref={wzorRef} type="file" accept=".docx" className="hidden" onChange={readWzor} />
+                            </div>
+                            {wzorMsg && <p className="text-sm text-amber-200">{wzorMsg}</p>}
+                        </div>
                     </details>
-                    <label className="flex items-center gap-2 text-sm text-slate-300"><input type="checkbox" checked={withNotes} onChange={e => setWithNotes(e.target.checked)} />Dołącz wpisy z dziennika jako materiał źródłowy ({Math.min(20, child.notatki.filter(P.forAi).length)} najnowszych, bez „Kontaktu z rodzicem”)</label>
-                    <label className="flex items-center gap-2 text-sm text-slate-300"><input type="checkbox" checked={withGoals} disabled={!child.cele.length} onChange={e => patch({ withGoals: e.target.checked })} />Dołącz cele i oceny postępów ({child.cele.length})</label>
-                    <label className="flex items-center gap-2 text-sm text-slate-300"><input type="checkbox" checked={withDocs} disabled={!docsWithText} onChange={e => setWithDocs(e.target.checked)} />Dołącz treść wczytanych dokumentów ({docsWithText}) – bez danych osobowych</label>
+                    <div className="card p-4 space-y-4">
+                        <span className="lbl">Z czego ma korzystać AI</span>
+                        <label className="flex items-center gap-2 text-sm text-slate-300"><input type="checkbox" checked={withNotes} onChange={e => setWithNotes(e.target.checked)} />Wpisy z dziennika (bez „Kontaktu z rodzicem”)</label>
+                        {withNotes && <div className="pl-6 space-y-3">
+                            <div className="flex flex-wrap gap-2">{[['', '20 najnowszych'], ['okres', 'z okresu'], ['wybrane', 'wskazane wpisy']].map(([id, l]) => <button key={id} type="button" className="tab border border-slate-700" aria-pressed={noteMode === id} onClick={() => patch({ noteMode: id })}>{l}</button>)}</div>
+                            {noteMode === 'okres' && <div className="grid sm:grid-cols-2 gap-3 max-w-md">
+                                <Field label="Od"><input type="date" className="field" value={od} onChange={e => patch({ od: e.target.value })} /></Field>
+                                <Field label="Do"><input type="date" className="field" value={doDnia} onChange={e => patch({ doDnia: e.target.value })} /></Field>
+                            </div>}
+                            {noteMode === 'wybrane' && <ul className="max-h-72 overflow-y-auto space-y-1 rounded-xl border border-slate-800 p-2">
+                                {mozliwe.map(n => <li key={n.id}><label className="flex gap-2 items-start text-sm rounded-lg px-2 py-1 hover:bg-slate-800"><input type="checkbox" className="mt-1" checked={noteIds.includes(n.id)} onChange={() => patch(x => ({ noteIds: x.noteIds.includes(n.id) ? x.noteIds.filter(i => i !== n.id) : [...x.noteIds, n.id] }))} /><span><strong className="text-emerald-300">{P.formatDatePl(n.data)}</strong>{n.kat ? ' · ' + P.katLabel(n.kat) : ''} – {n.tekst.slice(0, 160)}{n.tekst.length > 160 ? '…' : ''}</span></label></li>)}
+                                {!mozliwe.length && <li className="text-sm text-slate-500 p-2">W dzienniku nie ma jeszcze wpisów, które mogą iść do AI.</li>}
+                            </ul>}
+                            <p className={'text-xs ' + (noteMode && notes.uzyte < notes.wszystkie ? 'text-amber-200' : 'text-slate-500')}>AI dostanie wpisów: {notes.uzyte}{noteMode && notes.uzyte < notes.wszystkie ? ` z ${notes.wszystkie} – więcej się nie zmieści, najstarsze odpadną. Zawęź okres albo wybierz najważniejsze.` : '.'}</p>
+                        </div>}
+                        <label className="flex items-center gap-2 text-sm text-slate-300"><input type="checkbox" checked={withGoals} disabled={!child.cele.length} onChange={e => patch({ withGoals: e.target.checked })} />Cele i oceny postępów ({child.cele.length})</label>
+                        <label className="flex items-center gap-2 text-sm text-slate-300"><input type="checkbox" checked={withDocs} disabled={!docsWithText.length} onChange={e => setWithDocs(e.target.checked)} />Treść wczytanych dokumentów ({docsWithText.length}) – bez danych osobowych</label>
+                        {withDocs && docsWithText.length > 0 && <div className="pl-6 space-y-1">
+                            {docsWithText.map(x => <label key={x.id} className="flex items-center gap-2 text-sm text-slate-300"><input type="checkbox" checked={!docsOff.includes(x.id)} onChange={() => patch(y => ({ docsOff: y.docsOff.includes(x.id) ? y.docsOff.filter(i => i !== x.id) : [...y.docsOff, x.id] }))} />{(P.RODZAJE_DOKUMENTOW.find(r => r.id === x.rodzaj) || {}).label || 'Dokument'}{x.wydany ? ' z ' + P.formatDatePl(x.wydany) : ''}</label>)}
+                            {(docsFit.uciete.length + docsFit.pominiete.length > 0) && <p className="text-xs text-amber-200">Nie wszystko się zmieści: skrócone dokumenty: {docsFit.uciete.length}, pominięte: {docsFit.pominiete.length}. Zostaw zaznaczone tylko potrzebne.</p>}
+                        </div>}
+                    </div>
                     <PromptPreview text={userPrompt} />
                     <button className="btn btn-main" onClick={run} disabled={streaming}>{streaming ? <><i className="ph-bold ph-circle-notch animate-spin"></i>Piszę…</> : <><i className="ph-bold ph-magic-wand"></i>Napisz dokument</>}</button>
                     {err && <p className="text-sm text-red-300 font-bold">{err}</p>}
@@ -914,7 +984,7 @@
             { id: 'historia', label: 'Historia', icon: 'ph-clock-counter-clockwise' }
         ];
 
-        function ChildView({ child, ctx, set, remove, tab, setTab, settings, onImport }) {
+        function ChildView({ child, ctx, set, remove, tab, setTab, settings, setSettings, onImport }) {
             const dl = P.deadlines(child).filter(d => d.status !== 'ok');
             return (
                 <div className="space-y-5 min-w-0">
@@ -935,7 +1005,7 @@
                         {tab === 'dziennik' && <TabDziennik child={child} set={set} openTab={setTab} />}
                         {tab === 'cele' && <TabCele child={child} set={set} />}
                         {/* Te dwie zostają zamontowane: AI może pisać dalej, gdy zaglądasz do innej zakładki. */}
-                        <div className={tab === 'generuj' ? '' : 'hidden'}><TabGeneruj child={child} ctx={ctx} set={set} settings={settings} /></div>
+                        <div className={tab === 'generuj' ? '' : 'hidden'}><TabGeneruj child={child} ctx={ctx} set={set} settings={settings} setSettings={setSettings} /></div>
                         <div className={tab === 'porada' ? '' : 'hidden'}><TabPorada child={child} ctx={ctx} set={set} /></div>
                         {tab === 'historia' && <TabHistoria key={child.id} child={child} set={set} />}
                     </div>
@@ -1311,17 +1381,20 @@
             );
         }
 
-        function Dashboard({ vault, update, openChild, onImport }) {
+        function Dashboard({ vault, update, openChild, onImport, sync, openHelp }) {
             const [group, setGroup] = useState(false);
             const [done, setDone] = useState(0);
             const al = P.alerts(vault.children);
             return (
                 <div className="space-y-5 min-w-0">
+                    {sync.folder && !sync.wTejSesji && <SyncCard vault={vault} sync={sync} />}
+                    <Conflicts vault={vault} update={update} />
                     {vault.children.length === 0 && (
                         <div className="card p-6 border-emerald-500/40">
                             <h2 className="text-xl font-black mb-2">Zacznij od dokumentu</h2>
                             <p className="text-sm text-slate-300 mb-4">Wczytaj orzeczenie albo opinię (PDF, Word, zdjęcie lub skan) – Teczka sama założy kartę dziecka, a Ty tylko sprawdzisz dane.</p>
                             <button className="btn btn-main" onClick={onImport}><i className="ph-bold ph-file-arrow-up"></i>Dodaj z dokumentu</button>
+                            <button className="btn btn-soft ml-2" onClick={openHelp}><i className="ph-bold ph-student"></i>Najpierw poćwicz</button>
                         </div>
                     )}
                     {vault.children.length > 1 && (group
@@ -1343,9 +1416,10 @@
                             </ul>
                         )}
                     </div>
+                    {!(sync.folder && !sync.wTejSesji) && <SyncCard vault={vault} sync={sync} />}
                     <div className="card p-6 text-sm text-slate-300 leading-relaxed space-y-2">
                         <h2 className="text-xl font-black text-slate-100 mb-1"><i className="ph-bold ph-shield-check text-emerald-300"></i> Jak to działa</h2>
-                        <p>Wszystko, co tu wpiszesz, jest zaszyfrowane Twoim hasłem i zostaje <strong>w tej przeglądarce na tym komputerze</strong>. Nic nie trafia do chmury.</p>
+                        <p>Wszystko, co tu wpiszesz, jest zaszyfrowane Twoim hasłem i zostaje <strong>w tej przeglądarce na tym komputerze</strong> (oraz w zaszyfrowanym pliku na pendrivie, jeśli go wskażesz). Nic nie trafia do chmury.</p>
                         <p>Gdy prosisz AI o dokument lub poradę, wysyłany jest tylko opis bez imienia, nazwiska, daty urodzenia i numerów dokumentów – możesz to sprawdzić w „Co dokładnie trafi do AI”. Imię wstawia przeglądarka dopiero na gotowej kartce.</p>
                         <p>Po {LOCK_MINUTES} minutach bezczynności Teczka sama się blokuje. Raz w tygodniu Teczka przypomni o <strong>kopii zapasowej</strong> (też zaszyfrowanej) – wyczyszczenie danych przeglądarki albo awaria komputera usunęłyby Teczkę.</p>
                     </div>
@@ -1354,10 +1428,128 @@
                         <div className="flex flex-wrap gap-2 text-sm">
                             <a className="btn btn-soft" href="/eduwpisy.html" target="_blank" rel="noopener">Wpisy do dziennika</a>
                             <a className="btn btn-soft" href="/edukalendarz.html" target="_blank" rel="noopener">EduKalendarz</a>
+                            <a className="btn btn-soft" href="/edupiktogram.html" target="_blank" rel="noopener">Plan dnia z piktogramami</a>
+                            <a className="btn btn-soft" href="/edusymbol.html" target="_blank" rel="noopener">Karty AAC</a>
+                            <a className="btn btn-soft" href="/eduterapia.html" target="_blank" rel="noopener">Historyjki społeczne</a>
+                            <a className="btn btn-soft" href="/edusos.html" target="_blank" rel="noopener">EduSOS</a>
                             <a className="btn btn-soft" href="/materialy.html" target="_blank" rel="noopener">Baza Materiałów</a>
                             <a className="btn btn-soft" href="/asystent-pedagoga.html" target="_blank" rel="noopener">Asystent Pedagoga</a>
                         </div>
+                        <p className="text-xs text-slate-500 mt-3">Otwierają się w nowej karcie i nie widzą danych z Teczki. Nie wpisuj tam imion ani nazwisk dzieci.</p>
                     </div>
+                </div>
+            );
+        }
+
+        // ---------- dwa komputery: wspólny plik w folderze (pendrive) ----------
+        let syncRunning = false; // automatyczna blokada czeka, aż zapis na pendrive się skończy
+        const canSync = () => typeof window.showDirectoryPicker === 'function';
+        const NO_SYNC = 'Ta przeglądarka nie umie zapisywać na pendrivie. Otwórz Teczkę w Chrome albo Edge.';
+        const syncError = (e) => {
+            const n = (e && e.name) || '';
+            if (n === 'AbortError') return '';
+            if (n === 'NotFoundError') return 'Nie widzę folderu z Teczką. Włóż pendrive i spróbuj ponownie, albo wskaż folder jeszcze raz.';
+            if (n === 'NotAllowedError' || n === 'SecurityError') return 'Przeglądarka nie dostała zgody na ten folder. Kliknij jeszcze raz i wybierz „Zezwól”.';
+            if (n === 'QuotaExceededError') return 'Na pendrivie brakuje miejsca.';
+            return (e && e.message) || String(e);
+        };
+        const pickFolder = () => window.showDirectoryPicker({ id: 'teczka', mode: 'readwrite' });
+        async function readShared(dir) {
+            let h;
+            try { h = await dir.getFileHandle(P.SYNC_NAME); } catch (e) { if (e.name === 'NotFoundError') return null; throw e; }
+            const file = await h.getFile();
+            if (!file.size) return null; // ślad po przerwanym pierwszym zapisie
+            return Object.assign(await P.unpackBackup(file), { zmiana: file.lastModified });
+        }
+        // Drugi komputer: Teczka zaczyna się od wspólnego pliku, nie od nowego hasła.
+        function JoinButton({ onImported }) {
+            const [err, setErr] = useState('');
+            const [busy, setBusy] = useState(false);
+            const go = async () => {
+                setErr('');
+                if (!canSync()) return setErr(NO_SYNC);
+                try {
+                    const dir = await pickFolder();
+                    setBusy(true);
+                    const r = await readShared(dir);
+                    if (!r) throw new Error(`W tym folderze nie ma pliku „${P.SYNC_NAME}”. Najpierw zsynchronizuj Teczkę na pierwszym komputerze.`);
+                    if (await P.store.load()) throw new Error('W tej przeglądarce jest już Teczka – odśwież stronę.');
+                    const { sealed, files } = r;
+                    await P.store.replaceAll(sealed, files);
+                    await P.store.saveFolder(dir);
+                    onImported();
+                } catch (e) { setErr(syncError(e)); setBusy(false); }
+            };
+            return (
+                <div className="card p-6 mb-6 border-emerald-500/40 space-y-3">
+                    <h2 className="font-black">Teczka jest już na innym komputerze?</h2>
+                    <p className="text-sm text-slate-400">Włóż pendrive i wskaż na nim folder z plikiem „{P.SYNC_NAME}”. Potem otworzysz ją tym samym hasłem co tam.</p>
+                    <button type="button" className="btn btn-main w-full" onClick={go} disabled={busy}><i className="ph-bold ph-usb"></i>{busy ? 'Wczytuję…' : 'Wczytaj z pendrive’a'}</button>
+                    {err && <p className="text-sm text-red-300">{err}</p>}
+                </div>
+            );
+        }
+        const czas = (iso) => { const d = new Date(iso); return Number.isFinite(d.getTime()) ? d.toLocaleString('pl-PL', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }) : ''; };
+        function SyncCard({ vault, sync }) {
+            const last = czas(vault.settings.ostatniaSync || '');
+            return (
+                <div className={'card p-6 space-y-3 ' + (sync.folder && !sync.wTejSesji ? 'border-amber-400/50' : '')}>
+                    <h2 className="text-xl font-black"><i className="ph-bold ph-usb text-emerald-300"></i> Dwa komputery, jedna Teczka</h2>
+                    {sync.folder
+                        ? <p className="text-sm text-slate-300">{sync.wTejSesji ? 'Zsynchronizowano. Gdy skończysz pracę, kliknij jeszcze raz albo wybierz „Zablokuj” – Teczka sama o to zapyta.' : <strong>Zanim zaczniesz: włóż pendrive i kliknij „Synchronizuj”, żeby mieć zmiany z drugiego komputera.</strong>}{last && <span className="text-slate-500"> Ostatnio na tym komputerze: {last}.</span>}</p>
+                        : <p className="text-sm text-slate-400">Pracujecie we dwoje? Załóż na pendrivie folder „Teczka” i wskaż go tutaj. Powstanie w nim jeden zaszyfrowany plik, a zmiany z obu komputerów będą się w nim łączyć.</p>}
+                    <div className="flex flex-wrap gap-2">
+                        <button className="btn btn-main" onClick={() => sync.run(false)} disabled={sync.busy}><i className="ph-bold ph-arrows-clockwise"></i>{sync.busy ? 'Synchronizuję…' : sync.folder ? 'Synchronizuj' : 'Wskaż folder na pendrivie'}</button>
+                        {sync.folder && !sync.busy && <button className="btn btn-soft" onClick={() => sync.run(true)}>Wskaż inny folder</button>}
+                    </div>
+                </div>
+            );
+        }
+        function Conflicts({ vault, update }) {
+            const list = vault.konflikty || [];
+            if (!list.length) return null;
+            const drop = (id) => update(v => Object.assign({}, v, { konflikty: v.konflikty.filter(k => k.id !== id) }));
+            return (
+                <div className="card p-6 border-amber-400/50 space-y-3">
+                    <h2 className="text-xl font-black">Zmienione na obu komputerach ({list.length})</h2>
+                    <p className="text-sm text-slate-400">W Teczce została nowsza wersja. Tu jest ta druga – przepisz z niej, co trzeba, i zamknij.</p>
+                    <ul className="space-y-2">{list.map(k => <li key={k.id} className="rounded-xl border border-slate-800 p-3 text-sm flex gap-3 items-start">
+                        <div className="flex-1 min-w-0"><strong>{[k.dziecko, k.pole].filter(Boolean).join(' – ')}</strong><p className="whitespace-pre-wrap break-words text-slate-300 max-h-40 overflow-y-auto">{k.tekst}</p></div>
+                        <button className="btn btn-soft" onClick={() => drop(k.id)}>Zamknij</button>
+                    </li>)}</ul>
+                </div>
+            );
+        }
+
+        // ---------- pomoc i ćwiczenie ----------
+        function Pomoc({ vault, update, openChild, close }) {
+            const cw = vault.children.find(c => c.cwiczenie);
+            const start = () => {
+                if (cw) return openChild(cw.id, 'dziennik');
+                const c = P.practiceChild(today());
+                update(v => Object.assign({}, v, { children: [...v.children, c] }));
+                openChild(c.id, 'dziennik');
+            };
+            const H = ({ children }) => <h3 className="font-black text-emerald-300 pt-2">{children}</h3>;
+            return (
+                <div className="card p-6 space-y-3 min-w-0 text-sm text-slate-300 leading-relaxed">
+                    <div className="flex justify-between items-center"><h2 className="text-xl font-black text-slate-100">Pomoc</h2><button className="btn btn-soft" onClick={close}><i className="ph-bold ph-x"></i>Zamknij</button></div>
+                    <div className="rounded-xl border border-emerald-500/30 p-4 space-y-3">
+                        <p><strong>Najlepiej zacząć od ćwiczenia.</strong> Zosia Ćwiczebna jest zmyślona – można na niej wszystko sprawdzić i niczego nie zepsuć. Potem usuń ją przyciskiem „Usuń dziecko”.</p>
+                        <button className="btn btn-main" onClick={start}><i className="ph-bold ph-student"></i>{cw ? 'Otwórz Zosię Ćwiczebną' : 'Dodaj dziecko do ćwiczeń'}</button>
+                    </div>
+                    <H>Codziennie</H>
+                    <p>Kliknij dziecko → „Dziennik” → wybierz kategorię → napisz jedno, dwa zdania → „Zapisz wpis”. Gdy coś dotyczy całej grupy, użyj „Wpis dla grupy” na stronie głównej.</p>
+                    <H>Nowe orzeczenie albo opinia</H>
+                    <p>„Dodaj z dokumentu” → wybierz plik lub zdjęcie → sprawdź odczytane dane → zapisz. Cały dokument zostaje w Teczce, zaszyfrowany.</p>
+                    <H>Co jakiś czas</H>
+                    <p>„Cele” → przy każdym celu wybierz „Jak dziś?” → „Oceń”. Z tych ocen powstaje opis postępów.</p>
+                    <H>Gdy trzeba napisać dokument</H>
+                    <p>„Napisz dokument” → wybierz rodzaj → zaznacz, z czego ma korzystać (okres, wybrane wpisy, dokumenty) → „Napisz dokument” → przeczytaj, popraw na kartce, uzupełnij żółte pola → „Zapisz w Teczce” → Word albo wydruk. Tekst z AI zawsze trzeba sprawdzić.</p>
+                    <H>Dwa komputery</H>
+                    <p>Na początku pracy: pendrive i „Synchronizuj”. Na końcu: „Zablokuj” → „Zapisz na pendrivie i zablokuj”. Pendrive wyjmuj dopiero, gdy Teczka napisze, że skończyła.</p>
+                    <H>Gdy coś pójdzie nie tak</H>
+                    <p>Hasła nie da się odzyskać – działa wtedy drugie hasło (zapasowe). Czerwony pasek „nie są zapisane” oznacza: nie zamykaj karty, pobierz kopię.</p>
                 </div>
             );
         }
@@ -1410,7 +1602,7 @@
                     <p className="text-sm text-slate-400">Ostatnia kopia zapasowa: <strong>{Number.isFinite(last) ? new Date(last).toLocaleDateString('pl-PL') : 'jeszcze nie było'}</strong>. Oryginały dokumentów: <strong>{P.fileIds(vault.children).length}</strong> ({mb(vault.children.flatMap(c => c.dokumenty).reduce((a, d) => a + ((d.oryginal && d.oryginal.rozmiar) || 0), 0))}) – są w każdej kopii.</p>
                     <div className="space-y-3">
                         <span className="lbl">Hasła do tej Teczki</span>
-                        <p className="text-sm text-slate-400">Każde hasło otwiera te same dane. Dobrze mieć dwa: codzienne i zapasowe u drugiej osoby.</p>
+                        <p className="text-sm text-slate-400">Każde hasło otwiera te same dane. Dobrze mieć dwa: codzienne i zapasowe u drugiej osoby. Zmiana hasła działa na tym komputerze – na drugim zmień je osobno.</p>
                         {session.slots.length < 2 && <p className="text-sm text-amber-200 bg-amber-500/10 border border-amber-400/30 rounded-xl p-3">Jest tylko jedno hasło. Jeśli się zapomni, danych nie da się odzyskać – dodaj hasło zapasowe.</p>}
                         <ul className="space-y-2">
                             {session.slots.map(sl => (
@@ -1456,6 +1648,13 @@
             const [query, setQuery] = useState('');
             const [saveState, setSaveState] = useState('');
             const [sessionView, setSessionView] = useState(null);
+            const [showHelp, setShowHelp] = useState(false);
+            const [folder, setFolder] = useState(null);       // folder na pendrivie (uchwyt)
+            const [syncBusy, setSyncBusy] = useState(false);
+            const [syncMsg, setSyncMsg] = useState(null);
+            const [synced, setSynced] = useState(false);      // czy zsynchronizowano od otwarcia
+            const [askLock, setAskLock] = useState(false);
+            const baseRef = useRef(null);                     // stan po ostatniej synchronizacji
             const [importFor, setImportFor] = useState(null); // null | 'new' | id dziecka – kreator „Dodaj z dokumentu”
             const sessionRef = useRef(null);
             const vaultRef = useRef(null);
@@ -1504,6 +1703,18 @@
 
             const opened = (data, session, migrated, rev) => {
                 revRef.current = rev == null ? null : rev;
+                baseRef.current = null; setSynced(false); setSyncMsg(null); setAskLock(false); setShowHelp(false);
+                P.store.loadFolder().then(h => setFolder(h)).catch(() => setFolder(null));
+                if (data.syncPlik) {
+                    // Teczka prosto z pendrive’a: to jest dokładnie stan wspólnego pliku, czyli baza do następnego łączenia.
+                    const plik = data;
+                    data = Object.assign({}, data, { settings: Object.assign({}, data.settings, { ostatniaKopia: new Date().toISOString(), ostatniaSync: new Date().toISOString() }) });
+                    delete data.syncPlik;
+                    migrated = true;
+                    baseRef.current = P.forSync(plik);
+                    P.seal(baseRef.current, session).then(b => P.store.saveBase(b)).catch(() => {});
+                    setSynced(true);
+                } else P.store.loadBase().then(async b => { if (b && !baseRef.current) baseRef.current = await P.openWith(b, session); }).catch(() => {});
                 setInfo('');
                 // Prosimy przeglądarkę, żeby nie czyściła tych danych sama przy braku miejsca.
                 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
@@ -1530,6 +1741,7 @@
                 setVault(null);
                 setSelId(null);
                 setShowSettings(false);
+                setShowHelp(false); setAskLock(false); baseRef.current = null;
                 setSaveState('');
                 setInfo(typeof why === 'string' ? why : '');
                 setStage('locked');
@@ -1550,7 +1762,7 @@
                 const touch = () => { lastActive.current = Date.now(); };
                 const evs = ['mousemove', 'keydown', 'click', 'touchstart', 'scroll'];
                 evs.forEach(e => window.addEventListener(e, touch, { passive: true }));
-                const iv = setInterval(() => { if (!aiInProgress && Date.now() - lastActive.current > LOCK_MINUTES * 60000) lock(); }, 20000);
+                const iv = setInterval(() => { if (!aiInProgress && !syncRunning && Date.now() - lastActive.current > LOCK_MINUTES * 60000) lock(); }, 20000);
                 const before = (e) => { if (pendingRef.current) { e.preventDefault(); e.returnValue = ''; } };
                 window.addEventListener('beforeunload', before);
                 return () => { evs.forEach(e => window.removeEventListener(e, touch)); clearInterval(iv); window.removeEventListener('beforeunload', before); };
@@ -1567,14 +1779,14 @@
 
             const child = vault.children.find(c => c.id === selId);
             const setChild = (id) => (patch) => update(v => Object.assign({}, v, { children: v.children.map(c => c.id === id ? Object.assign({}, c, typeof patch === 'function' ? patch(c) : patch, { zmieniono: new Date().toISOString() }) : c) }));
-            const addChild = () => { if (!mayLeaveImport()) return; setImportFor(null); const c = P.newChild(); update(v => Object.assign({}, v, { children: [...v.children, c] })); setSelId(c.id); setTab('dane'); setShowSettings(false); };
+            const addChild = () => { if (!mayLeaveImport()) return; setImportFor(null); const c = P.newChild(); update(v => Object.assign({}, v, { children: [...v.children, c] })); setSelId(c.id); setTab('dane'); setShowSettings(false); setShowHelp(false); };
             const removeChild = (c) => () => {
                 if (!window.confirm(`Usunąć ${P.fullName(c) || 'to dziecko'} z Teczki razem z dokumentami, obserwacjami i historią?`)) return;
                 update(v => Object.assign({}, v, { children: v.children.filter(x => x.id !== c.id) }));
                 setSelId(null);
                 files.drop(P.fileIds([c]));
             };
-            const openChild = (id, t) => { if (!mayLeaveImport()) return; setImportFor(null); setSelId(id); setTab(t || 'dane'); setShowSettings(false); };
+            const openChild = (id, t) => { if (!mayLeaveImport()) return; setImportFor(null); setSelId(id); setTab(t || 'dane'); setShowSettings(false); setShowHelp(false); };
             const backup = async () => {
                 const mark = (v) => Object.assign({}, v, { settings: Object.assign({}, v.settings, { ostatniaKopia: new Date().toISOString() }) });
                 try {
@@ -1598,9 +1810,54 @@
                 get: async (meta) => P.openFile(await P.store.getFile(meta.id), sessionRef.current, meta.typ),
                 drop: async (ids) => { if (ids.length && await writeNow(vaultRef.current)) await P.store.deleteFiles(ids).catch(() => {}); }
             };
+            const runSync = async (inny) => {
+                if (syncBusy) return false;
+                if (!canSync()) { setSyncMsg({ ok: false, text: NO_SYNC }); return false; }
+                setSyncMsg(null); setSyncBusy(true); syncRunning = true;
+                try {
+                    const dir = (!inny && folder) || await pickFolder();
+                    if (await dir.requestPermission({ mode: 'readwrite' }) !== 'granted') throw new Error('Bez zgody na folder nie mogę zapisać pliku. Kliknij jeszcze raz i wybierz „Zezwól”.');
+                    const ses = sessionRef.current;
+                    const plik = await readShared(dir);
+                    const zdalna = plik && await P.openWith(plik.sealed, ses);
+                    const b = await P.store.loadBase();
+                    const baza = b && await P.openWith(b, ses);
+                    if (plik) for (const f of plik.files) if (!(await P.store.getFile(f.id))) await P.store.putFile(f);
+                    if (sessionRef.current !== ses) return false; // Teczkę zablokowano w trakcie
+                    let wynik = null;
+                    clearTimeout(timerRef.current);
+                    update(v => { wynik = P.syncMerge(baza, v, zdalna); return wynik.vault; });
+                    const teraz = vaultRef.current;
+                    if (!(await writeNow(teraz))) throw new Error('Nie udało się zapisać Teczki na tym komputerze. Plik na pendrivie jest nietknięty.');
+                    const wspolna = P.forSync(teraz);
+                    const ids = P.fileIds(teraz.children);
+                    const pliki = await P.store.getFiles(ids);
+                    const blob = P.packBackup(await P.seal(Object.assign({ syncPlik: true }, wspolna), ses), pliki);
+                    const h = await dir.getFileHandle(P.SYNC_NAME, { create: true });
+                    const przed = await h.getFile();
+                    if (plik ? przed.lastModified !== plik.zmiana : przed.size > 0) throw new Error('Plik na pendrivie właśnie się zmienił. Spróbuj jeszcze raz.');
+                    const w = await h.createWritable(); // stary plik znika dopiero po udanym close()
+                    try { await w.write(blob); await w.close(); } catch (e) { try { await w.abort(); } catch (x) { /* już zamknięty */ } throw e; }
+                    await P.openWith((await P.unpackBackup(await h.getFile())).sealed, ses); // sprawdzamy to, co naprawdę leży na pendrivie
+                    await P.store.saveBase(await P.seal(wspolna, ses));
+                    baseRef.current = wspolna;
+                    await P.store.saveFolder(dir);
+                    setFolder(dir); setSynced(true);
+                    const kiedy = new Date().toISOString();
+                    update(v => Object.assign({}, v, { settings: Object.assign({}, v.settings, { ostatniaKopia: kiedy, ostatniaSync: kiedy }) }));
+                    setSyncMsg({ ok: true, text: [plik ? (wynik.przyszlo ? 'Gotowe – dołączono zmiany z drugiego komputera.' : 'Gotowe – wszystko zapisane na pendrivie.') : 'Gotowe – na pendrivie powstał wspólny plik.', wynik.konflikty ? `To samo zmieniono na obu komputerach: ${wynik.konflikty} – zobacz na stronie głównej.` : '', pliki.length < ids.length ? `Uwaga: brakuje oryginałów dokumentów: ${ids.length - pliki.length}.` : '', 'Możesz bezpiecznie wysunąć pendrive.'].filter(Boolean).join(' ') });
+                    return true;
+                } catch (e) { const t = syncError(e); setSyncMsg(t ? { ok: false, text: t } : null); return false; }
+                finally { setSyncBusy(false); syncRunning = false; }
+            };
+            const sync = { folder, busy: syncBusy, msg: syncMsg, wTejSesji: synced, run: runSync };
             const lockByHand = () => {
+                if (syncBusy) return;
                 if (aiInProgress && !window.confirm('AI jeszcze pisze. Zablokować teraz i stracić ten tekst?')) return;
-                if (mayLeaveImport()) lock();
+                if (!mayLeaveImport()) return;
+                const bezWersji = (v) => Object.assign({}, v, { wersje: null });
+                if (folder && !(baseRef.current && P.same(bezWersji(P.forSync(vaultRef.current)), bezWersji(baseRef.current)))) { setSyncMsg(null); return setAskLock(true); }
+                lock();
             };
             const kopia = P.backupStatus(vault);
             const saveError = saveState.startsWith('BŁĄD');
@@ -1631,15 +1888,28 @@
                 <FilesContext.Provider value={files}><HideContext.Provider value={hideWord}><div>
                     <header className="border-b border-slate-800 bg-slate-950/95 sticky top-0 z-20 backdrop-blur">
                         <div className="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
-                            <button className="font-black text-lg tracking-tight text-left" onClick={() => { if (!mayLeaveImport()) return; setSelId(null); setShowSettings(false); setImportFor(null); }}><img src="/podopieczni-icon-192.png" alt="" className="inline-block w-8 h-8 mr-2 align-middle" />Teczka <span className="text-emerald-300">podopiecznych</span></button>
+                            <button className="font-black text-lg tracking-tight text-left" onClick={() => { if (!mayLeaveImport()) return; setSelId(null); setShowSettings(false); setShowHelp(false); setImportFor(null); }}><img src="/podopieczni-icon-192.png" alt="" className="inline-block w-8 h-8 mr-2 align-middle" />Teczka <span className="text-emerald-300">podopiecznych</span></button>
                             <div className="flex flex-wrap items-center gap-2">
                                 <span className={'text-xs mr-1 ' + (saveState.startsWith('BŁĄD') ? 'text-red-300 font-bold' : 'text-slate-500')}>{sessionView ? <span className="hidden md:inline">🔑 {P.slotLabel(sessionView)} · </span> : null}{saveState}</span>
+                                {folder && <button className="btn btn-soft" onClick={() => runSync(false)} disabled={syncBusy} title="Połącz zmiany z drugim komputerem (pendrive)"><i className={'ph-bold ph-arrows-clockwise ' + (syncBusy ? 'animate-spin' : '')}></i><span className="hidden sm:inline">{syncBusy ? 'Synchronizuję…' : 'Synchronizuj'}</span></button>}
+                                <button className="btn btn-soft" onClick={() => { if (!mayLeaveImport()) return; setShowHelp(true); setShowSettings(false); setSelId(null); setImportFor(null); }} title="Pomoc" aria-label="Pomoc"><i className="ph-bold ph-question"></i></button>
                                 <button className="btn btn-soft" onClick={backup} title="Pobierz zaszyfrowaną kopię"><i className="ph-bold ph-download-simple"></i><span className="hidden sm:inline">Kopia zapasowa</span></button>
-                                <button className="btn btn-soft" onClick={() => { if (!mayLeaveImport()) return; setShowSettings(true); setSelId(null); setImportFor(null); }} title="Ustawienia"><i className="ph-bold ph-gear"></i></button>
+                                <button className="btn btn-soft" onClick={() => { if (!mayLeaveImport()) return; setShowSettings(true); setShowHelp(false); setSelId(null); setImportFor(null); }} title="Ustawienia" aria-label="Ustawienia"><i className="ph-bold ph-gear"></i></button>
                                 <button className="btn btn-main" onClick={lockByHand}><i className="ph-bold ph-lock"></i><span className="hidden sm:inline">Zablokuj</span></button>
                             </div>
                         </div>
                     </header>
+                    {askLock && <div className="fixed inset-0 z-50 bg-slate-950/90 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-label="Zakończenie pracy">
+                        <div className="card bg-slate-900 p-6 max-w-md w-full space-y-4">
+                            <h2 className="text-xl font-black">Zapisać zmiany na pendrivie?</h2>
+                            <p className="text-sm text-slate-300">Od ostatniej synchronizacji coś się zmieniło. Włóż pendrive, żeby druga osoba też to miała.</p>
+                            {syncMsg && !syncMsg.ok && <p className="text-sm text-red-300 font-bold">{syncMsg.text}</p>}
+                            <button className="btn btn-main w-full" autoFocus disabled={syncBusy} onClick={async () => { if (await runSync(false)) lock('Zapisano na pendrivie i zablokowano. Możesz bezpiecznie wysunąć pendrive.'); }}>{syncBusy ? 'Zapisuję…' : 'Zapisz na pendrivie i zablokuj'}</button>
+                            <button className="btn btn-soft w-full" disabled={syncBusy} onClick={() => lock()}>Tylko zablokuj (zmiany zostają na tym komputerze)</button>
+                            <button className="btn btn-soft w-full" disabled={syncBusy} onClick={() => setAskLock(false)}>Wróć do pracy</button>
+                        </div>
+                    </div>}
+                    {syncMsg && !askLock && <div className="max-w-7xl mx-auto px-4 pt-4"><div role={syncMsg.ok ? 'status' : 'alert'} className={'flex items-center gap-3 rounded-xl border p-3 text-sm ' + (syncMsg.ok ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-100' : 'border-red-500/50 bg-red-500/10 text-red-200 font-bold')}><span className="flex-1">{syncMsg.text}</span><button aria-label="Zamknij komunikat" onClick={() => setSyncMsg(null)}><i className="ph-bold ph-x"></i></button></div></div>}
                     {saveError && <div className="max-w-7xl mx-auto px-4 pt-4"><div role="alert" className="flex flex-wrap items-center gap-3 rounded-xl border border-red-500/50 bg-red-500/10 p-3 text-sm text-red-200">
                         <span className="flex-1 min-w-[220px]"><strong>Ostatnie zmiany nie są zapisane.</strong> {saveState.replace('BŁĄD ZAPISU: ', 'Powód: ')}. Nie zamykaj tej karty – najpierw pobierz kopię.</span>
                         <button className="btn btn-soft" onClick={() => writeNow(vaultRef.current)}>Spróbuj ponownie</button>
@@ -1652,7 +1922,7 @@
                     <main className="max-w-7xl mx-auto px-4 py-6 grid lg:grid-cols-[300px_minmax(0,1fr)] gap-6 items-start">
                         <aside className="card p-4 lg:sticky lg:top-20 space-y-3 min-w-0">
                             <button className="btn btn-main w-full" onClick={addChild}><i className="ph-bold ph-user-plus"></i>Dodaj dziecko</button>
-                            <button className="btn btn-soft w-full" onClick={() => { if (!mayLeaveImport()) return; setImportFor('new'); setShowSettings(false); }}><i className="ph-bold ph-file-arrow-up"></i>Dodaj z dokumentu</button>
+                            <button className="btn btn-soft w-full" onClick={() => { if (!mayLeaveImport()) return; setImportFor('new'); setShowSettings(false); setShowHelp(false); }}><i className="ph-bold ph-file-arrow-up"></i>Dodaj z dokumentu</button>
                             {vault.children.length > 4 && <input className="field" value={query} onChange={e => setQuery(e.target.value)} placeholder="Szukaj…" />}
                             {vault.children.length === 0 && <p className="text-sm text-slate-500 px-1">Nie ma jeszcze dzieci. Zacznij od „Dodaj dziecko”.</p>}
                             <ul className="space-y-1 max-h-[60vh] overflow-y-auto">
@@ -1665,9 +1935,10 @@
                             </ul>
                         </aside>
                         {importFor ? <ImportDoc key={importFor} vault={vault} update={update} presetChildId={importFor === 'new' ? null : importFor} onCancel={() => setImportFor(null)} onDone={(id) => { setImportFor(null); setSelId(id); setTab('dane'); }} />
+                            : showHelp ? <Pomoc vault={vault} update={update} openChild={openChild} close={() => setShowHelp(false)} />
                             : showSettings ? <Settings vault={vault} update={update} session={sessionView} setSession={setSession} wipe={wipe} close={() => setShowSettings(false)} />
-                            : child ? <ChildView key={child.id} child={child} ctx={P.withContext(child, vault)} set={setChild(child.id)} remove={removeChild(child)} tab={tab} setTab={setTab} settings={vault.settings} onImport={() => setImportFor(child.id)} />
-                            : <Dashboard vault={vault} update={update} openChild={openChild} onImport={() => setImportFor('new')} />}
+                            : child ? <ChildView key={child.id} child={child} ctx={P.withContext(child, vault)} set={setChild(child.id)} remove={removeChild(child)} tab={tab} setTab={setTab} settings={vault.settings} setSettings={(fn) => update(v => Object.assign({}, v, { settings: Object.assign({}, v.settings, fn(v.settings)) }))} onImport={() => setImportFor(child.id)} />
+                            : <Dashboard vault={vault} update={update} openChild={openChild} onImport={() => setImportFor('new')} sync={sync} openHelp={() => setShowHelp(true)} />}
                     </main>
                 </div></HideContext.Provider></FilesContext.Provider>
             );
