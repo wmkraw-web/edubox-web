@@ -289,6 +289,79 @@ test('leaks() łapie pozostawione imię', () => {
   assert(P.leaks('Kasia płacze', kasia).length > 0 && P.leaks('[imię] płacze', kasia).length === 0);
 });
 
+// ---------- etap 1 (29.12.2026): inne osoby, zapis bez konfliktów, szkice, kopia ----------
+const zosia = Object.assign(P.newChild(), { id: 'z', imie: 'Zofia', nazwisko: 'Testowa', dataUr: '2021-03-05' });
+test('scrub: inne osoby (mama, kolega, specjalista) → [osoba], także w odmianie', () => {
+  const t = P.scrub('Zosi pomógł kolega Tymek. Mama Marzena dzwoniła. Psycholog mgr Janina Wzorcowa. Bawi się z Anią i Pawłem Kowalskim. Pani Nowickiej nie było. dr J. Kos bada.', zosia);
+  ['Tym', 'Marzen', 'Janin', 'Wzorc', 'Ani', 'Paw', 'Kowal', 'Nowic', 'Kos', 'Zosi'].forEach(w => assert(!t.includes(w), `zostało „${w}”: ${t}`));
+  assert(P.leaks(t, zosia).length === 0, 'leaks: ' + P.leaks(t, zosia));
+});
+test('scrub: zwykłe zdania i nazwy metod zostają nietknięte', () => {
+  ['Ani razu nie płakała. Idą na spacer. Martwi się hałasem. Misia przytula.', 'Metoda Weroniki Sherborne, zespół Aspergera, Dobry Start, Integracja Sensoryczna.',
+    'Dzwoniła mama. Dziecko spało. Nauczyciel Przedszkola Miejskiego.', 'Układa 100 200 klocków, godz. 10:30, 3 razy dziennie.']
+    .forEach(s => assert(P.scrub(s, zosia) === s, P.scrub(s, zosia)));
+});
+test('scrub: data urodzenia słownie i skrótem, miejscowość, ulica, telefon', () => {
+  const t = P.scrub('Urodzona 5 marca 2021 r. w Zabrzu przy Szpitalnej 7. Ur. 5.3.21, w marcu 2021. Mieszka w Gliwicach, ul. Długa 5/2, tel. 600 700 800.', zosia);
+  ['5 marca', 'marcu 2021', '5.3.21', 'Zabrz', 'Szpitalnej', 'Gliwic', 'Długa', '600 700'].forEach(w => assert(!t.includes(w), `zostało „${w}”: ${t}`));
+  assert(P.leaks('ur. 5 marca 2021', zosia).length > 0, 'leaks() nie widzi daty słownie');
+  assert(P.scrub('Obserwacja z 5 marca 2026.', zosia).includes('5 marca 2026'), 'zjadło zwykłą datę');
+});
+test('scrub: inne dzieci z Teczki i lista „Zawsze ukrywaj”', () => {
+  const c = P.withContext(zosia, { children: [zosia, { id: 'b', imie: 'Bogna', nazwisko: 'Wronka' }], settings: { ukryj: 'Kosmalska\nPrzedszkole Słoneczko' } });
+  const t = P.scrub('Bogna i Wronki w Przedszkolu Słoneczko, Kosmalskiej nie było.', c);
+  assert(!/Bogn|Wronk|Słonecz|Kosmal/.test(t), t);
+  assert(P.leaks('Kosmalską', c).length && P.leaks('Bognę', c).length, 'leaks() nie zna listy');
+  assert(!JSON.stringify(P.aiInput(Object.assign({}, c, { szkice: { obserwacja: { tekst: 'SZKIC-X' } } }), { docType: 'ipet' })).includes('SZKIC-X'), 'szkic poszedł do AI');
+});
+
+// Najprostsza atrapa IndexedDB: jedna baza, transakcja zatwierdzana po zakończeniu żądań, abort = brak zmian.
+function fakeIdb() {
+  const data = new Map();
+  const later = (fn) => setTimeout(fn, 0);
+  return { data, open: () => {
+    const r = {};
+    later(() => { r.result = { createObjectStore() {}, close() {}, transaction: () => {
+      const tx = {}, work = new Map(data); let pending = 0, dead = false;
+      const fin = () => later(() => { if (!pending && !dead) { dead = true; data.clear(); work.forEach((v, k) => data.set(k, v)); tx.oncomplete(); } });
+      tx.abort = () => { dead = true; later(() => tx.onabort()); };
+      tx.objectStore = () => ({ get(k) { const q = {}; pending++; later(() => { q.result = work.get(k); q.onsuccess(); pending--; fin(); }); return q; }, put(v, k) { work.set(k, JSON.parse(JSON.stringify(v))); }, clear() { work.clear(); fin(); } });
+      return tx;
+    } }; r.onsuccess(); });
+    return r;
+  } };
+}
+const withBrowser = async (fn) => {
+  const ls = new Map();
+  globalThis.indexedDB = fakeIdb();
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: { getItem: k => ls.has(k) ? ls.get(k) : null, setItem: (k, v) => ls.set(k, v), removeItem: k => ls.delete(k) } });
+  try { await fn(ls); } finally { delete globalThis.indexedDB; delete globalThis.localStorage; }
+};
+test('zapis: druga karta nie nadpisze nowszej wersji', () => withBrowser(async () => {
+  const s = await P.createSession('dobre-haslo-123');
+  const rev = await P.store.save(await P.seal({ x: 1 }, s), 0);
+  await P.store.save(await P.seal({ x: 'karta B' }, s), rev);
+  let e = {}; try { await P.store.save(await P.seal({ x: 'karta A' }, s), rev); } catch (x) { e = x; }
+  assert(e.name === 'KonfliktTeczki', 'brak konfliktu: ' + e.message);
+  assert((await P.open(await P.store.load(), 'dobre-haslo-123')).data.x === 'karta B', 'nowszy wpis przepadł');
+}));
+test('zapis: stary sejf z localStorage przechodzi do IndexedDB, jawnych danych nie przyjmuje', () => withBrowser(async (ls) => {
+  const s = await P.createSession('dobre-haslo-123');
+  ls.set(P.VAULT_KEY, JSON.stringify(await P.seal({ x: 'stare' }, s)));
+  assert((await P.open(await P.store.load(), 'dobre-haslo-123')).data.x === 'stare' && !ls.has(P.VAULT_KEY), 'przeniesienie nie działa');
+  assert((await P.store.load()).rev === 1, 'drugi odczyt powinien iść z bazy');
+  let msg = ''; try { await P.store.save({ children: [zosia] }, null); } catch (x) { msg = x.message; }
+  assert(/niezaszyfrowanych/.test(msg), 'przyjęło jawne dane');
+}));
+test('kopia: przypomina, gdy jej nie ma albo po 7 dniach ze zmianami', () => {
+  const v = (ostatniaKopia, zmieniono) => ({ children: [{ zmieniono }], settings: { ostatniaKopia } });
+  assert(!P.backupStatus({ children: [], settings: {} }, NOW).potrzebna, 'pusta Teczka');
+  assert(P.backupStatus(v('', '2026-10-01T10:00:00Z'), NOW).potrzebna, 'brak kopii');
+  assert(P.backupStatus(v('2026-10-10T10:00:00Z', '2026-10-15T10:00:00Z'), NOW).potrzebna, '11 dni ze zmianami');
+  assert(!P.backupStatus(v('2026-10-10T10:00:00Z', '2026-10-09T10:00:00Z'), NOW).potrzebna, 'bez zmian nie nudzimy');
+  assert(!P.backupStatus(v('2026-10-18T10:00:00Z', '2026-10-20T10:00:00Z'), NOW).potrzebna, '3 dni');
+});
+
 // ---------- strona ----------
 const page = fs.readFileSync(path.join(ROOT, 'podopieczni.html'), 'utf8');
 test('strona: noindex i wykluczona z mapy strony', () => {
@@ -300,9 +373,10 @@ test('strona: noindex i wykluczona z mapy strony', () => {
 test('strona: bez Firebase, Google Analytics i global-core (dane nie mogą wyjść w tle)', () => {
   assert(!/firebase|googletagmanager|gtag\(|global-core\.js|cookie-consent/i.test(page), 'strona ładuje coś, co wysyła dane');
 });
-test('strona: sejf tylko zaszyfrowany (localStorage dostaje wyłącznie wynik seal)', () => {
-  const sets = [...page.matchAll(/localStorage\.setItem\(([^,]+),\s*(.+?)\);/g)].map(m => m[1].trim() + ' ← ' + m[2].trim());
-  assert(sets.length > 0 && sets.every(s => s === 'P.VAULT_KEY ← JSON.stringify(sealed)'), 'niezaszyfrowany zapis: ' + sets.join(' | '));
+test('strona: sejf tylko zaszyfrowany (baza dostaje wyłącznie wynik seal, localStorage – nic)', () => {
+  const saves = [...page.matchAll(/P\.store\.save\((\w+)/g)].map(m => m[1]);
+  assert(saves.length > 0 && saves.every(s => s === 'sealed'), 'niezaszyfrowany zapis: ' + saves.join(' | '));
+  assert(!/(?:localStorage|sessionStorage)\.setItem|indexedDB/.test(page), 'strona zapisuje dane z pominięciem P.store');
 });
 test('strona: biblioteki z CDN w przypiętych wersjach (także czytniki PDF/Word/OCR)', () => {
   const srcs = [...page.matchAll(/https:\/\/(?:unpkg\.com|cdn\.jsdelivr\.net|cdnjs\.cloudflare\.com)\/[^'"\s)]+/g)].map(m => m[0]);
@@ -321,9 +395,17 @@ test('vercel.json: własne CSP strony (OCR) bez luzowania reszty serwisu', () =>
   ['Strict-Transport-Security', 'X-Content-Type-Options', 'Referrer-Policy', 'Permissions-Policy'].forEach(k => assert(own.headers.some(h => h.key === k), 'brak nagłówka ' + k));
 });
 test('strona: każde zapytanie do AI przechodzi przez kontrolę leaks()', () => {
-  const calls = (page.match(/streamChat\(/g) || []).length;
+  assert((page.match(/streamChat\(/g) || []).length === 1, 'streamChat tylko wewnątrz askAi');
+  const calls = (page.match(/askAi\(/g) || []).length;
   const guards = (page.match(/assertNoLeak\(/g) || []).length;
-  assert(calls > 0 && guards >= calls, `streamChat: ${calls}, kontrole: ${guards}`);
+  assert(calls > 0 && guards >= calls, `askAi: ${calls}, kontrole: ${guards}`);
+  assert(/cleanHeaders = P\.scrub\(headers, ctx\)/.test(page) && !/customHeaders: headers/.test(page), 'własne nagłówki idą do AI bez czyszczenia');
+});
+test('strona: własna ikona i manifest, wszystkie pliki istnieją', () => {
+  const m = JSON.parse(fs.readFileSync(path.join(ROOT, 'podopieczni-manifest.json'), 'utf8'));
+  assert(m.start_url === '/podopieczni.html' && m.scope === '/podopieczni.html' && m.icons.some(i => i.purpose === 'maskable'), 'manifest');
+  const files = [...m.icons.map(i => i.src), ...[...page.matchAll(/(?:href|src)="(\/podopieczni-[^"]+)"/g)].map(x => x[1])];
+  assert(files.length > 6 && files.every(f => fs.existsSync(path.join(ROOT, f))), 'brak pliku: ' + files.join(', '));
 });
 
 // ---------- PDF z uszkodzoną warstwą tekstową (ten sam błąd co w Moim Zdrowiu, 28.10.2026) ----------

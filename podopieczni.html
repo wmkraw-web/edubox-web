@@ -6,6 +6,14 @@
     <title>Teczka podopiecznych — EduBox</title>
     <meta name="description" content="Prywatna, zaszyfrowana teczka podopiecznych przedszkola specjalnego. Dane tylko na tym komputerze.">
     <meta name="robots" content="noindex, nofollow, noarchive">
+    <meta name="theme-color" content="#020617">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-title" content="Teczka">
+    <!-- Własny manifest i ikona (29.12.2026): osobna aplikacja na pulpicie, zakres = tylko ta strona. -->
+    <link rel="manifest" href="/podopieczni-manifest.json">
+    <link rel="icon" type="image/png" sizes="32x32" href="/podopieczni-icon-32.png">
+    <link rel="icon" type="image/png" sizes="192x192" href="/podopieczni-icon-192.png">
+    <link rel="apple-touch-icon" href="/podopieczni-apple-touch.png">
     <!-- PRYWATNE NARZĘDZIE (21.10.2026). Dane dzieci są wyłącznie w tej przeglądarce, zaszyfrowane hasłem
          (podopieczni-core.js). Celowo bez analityki, bazy w chmurze, wspólnego skryptu i menu EduBox – nic nie
          może wysyłać danych w tle (pilnuje tego scripts/check-podopieczni.js). Do AI (/api/chat) idzie tylko
@@ -64,7 +72,6 @@
             ALLOWED_TAGS: ['h1', 'h2', 'h3', 'p', 'ul', 'ol', 'li', 'table', 'thead', 'tbody', 'tr', 'th', 'td', 'strong', 'em', 'br', 'mark', 'sup', 'sub', 'div', 'span'],
             ALLOWED_ATTR: ['class']
         }) : escapeHtml(h);
-        const readStored = () => { try { const r = localStorage.getItem(P.VAULT_KEY); return r ? JSON.parse(r) : null; } catch (e) { return null; } };
         const docLabel = (module, id) => ((module === 'wwrd' ? AD.WWRD_DOC_TYPES : AD.DOC_TYPES).find(d => d.id === id) || {}).label || id;
         const fileSafe = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/ł/g, 'l').replace(/Ł/g, 'L').replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '');
 
@@ -74,8 +81,46 @@
             if (found.length) throw new Error('Wysyłka wstrzymana: w tekście dla AI zostało „' + found.join('”, „') + '”. Popraw opis i spróbuj jeszcze raz.');
         }
 
+        // Ile zapytań do AI właśnie trwa – wtedy nie blokujemy Teczki automatycznie (przepadłby pisany dokument).
+        let aiInProgress = 0;
+        const askAi = async (payload, onText) => {
+            aiInProgress++;
+            try { return await DT.streamChat(payload, onText); } finally { aiInProgress--; }
+        };
+        // Kreator „Dodaj z dokumentu” trzyma odczytany plik tylko w pamięci – pytamy, zanim ktoś z niego wyjdzie.
+        let importDirty = false;
+        const mayLeaveImport = () => {
+            if (importDirty && !window.confirm('Dokument nie jest jeszcze zapisany w Teczce. Wyjść i porzucić wczytane dane?')) return false;
+            importDirty = false;
+            return true;
+        };
+
+        // Teczka może być otwarta tylko w JEDNEJ karcie. Nowa karta prosi poprzednią o zapisanie i zamknięcie się.
+        const KANAL = 'edubox-podopieczni';
+        const channel = window.BroadcastChannel ? new BroadcastChannel(KANAL) : null;
+        let releaseTab = null;
+        async function claimTab() {
+            if (!navigator.locks || releaseTab) return;
+            const take = (opts) => new Promise((resolve, reject) => {
+                navigator.locks.request(KANAL, opts, (lock) => {
+                    if (!lock) { resolve(false); return; }
+                    resolve(true);
+                    return new Promise(free => { releaseTab = free; });
+                }).catch(reject);
+            });
+            if (await take({ ifAvailable: true })) return;
+            if (channel) channel.postMessage('oddaj');
+            const stop = new AbortController();
+            const t = setTimeout(() => stop.abort(), 8000);
+            try { await take({ signal: stop.signal }); }
+            catch (e) { throw new Error('Teczka jest otwarta w innej karcie i nie udało się jej zamknąć. Zablokuj ją tam (przycisk „Zablokuj”) i spróbuj ponownie.'); }
+            finally { clearTimeout(t); }
+        }
+        const freeTab = () => { if (releaseTab) { releaseTab(); releaseTab = null; } };
+
         // Imię i nazwisko wstawiamy dopiero na kartce, w przeglądarce.
-        const fillChild = (html, child) => DT.fillName(html, P.fullName(child)).split('[imię]').join(escapeHtml(child.imie || '[imię]'));
+        const fillChild = (html, child) => DT.fillName(html, P.fullName(child)).split('[imię]').join(escapeHtml(child.imie || '[imię]'))
+            .replace(/\[(?:osoba|adres|miejscowość|poradnia|numer|telefon)\]/g, m => '<mark>' + m + '</mark>');
 
         function downloadJson(obj, name) {
             const blob = new Blob([JSON.stringify(obj)], { type: 'application/json' });
@@ -115,8 +160,8 @@
                 try {
                     const sealed = await readFileJson(f);
                     if (!sealed || sealed.app !== 'edubox-podopieczni' || !sealed.ct) throw new Error('To nie jest kopia Teczki podopiecznych.');
-                    if (readStored() && !window.confirm('Wczytanie kopii zastąpi dane zapisane teraz w tej przeglądarce. Kontynuować?')) return;
-                    localStorage.setItem(P.VAULT_KEY, JSON.stringify(sealed));
+                    if ((await P.store.load()) && !window.confirm('Wczytanie kopii zastąpi dane zapisane teraz w tej przeglądarce. Kontynuować?')) return;
+                    await P.store.save(sealed, null);
                     setErr('');
                     onImported();
                 } catch (x) { setErr(x.message); }
@@ -154,12 +199,12 @@
                 try {
                     let s = await P.createSession(pw, name1.trim() || 'Hasło główne');
                     if (bpw) s = await P.addPassword(s, bpw, name2.trim() || 'Hasło zapasowe');
-                    onCreated(s);
+                    await onCreated(s);
                 } catch (x) { setErr(x.message); setBusy(false); }
             };
             return (
                 <div className="max-w-lg mx-auto px-4 py-12">
-                    <div className="text-5xl mb-4">🗂️</div>
+                    <img src="/podopieczni-icon-192.png" alt="" className="w-20 h-20 mb-4" />
                     <h1 className="text-3xl font-black mb-3">Teczka podopiecznych</h1>
                     <p className="text-slate-300 leading-relaxed mb-6">Dane dzieci, dokumenty, terminy i notatki z obserwacji – w jednym miejscu, <strong>tylko na tym komputerze</strong>, zaszyfrowane Twoim hasłem. Dokumenty (IPET, WOPFU, opinia, WWRD) pisze AI, ale dostaje wyłącznie opis bez imion i dat.</p>
                     <form onSubmit={create} className="card p-6 space-y-5">
@@ -192,7 +237,7 @@
             );
         }
 
-        function Locked({ onOpened, onImported }) {
+        function Locked({ onOpened, onImported, info }) {
             const [pw, setPw] = useState('');
             const [busy, setBusy] = useState(false);
             const [err, setErr] = useState('');
@@ -200,15 +245,19 @@
                 e.preventDefault();
                 setBusy(true); setErr('');
                 try {
-                    const res = await P.open(readStored(), pw);
-                    onOpened(res.data, res.session, res.migrated);
-                } catch (x) { setErr(x.message); setBusy(false); }
+                    await P.open(await P.store.load(), pw); // najpierw hasło, dopiero potem zamykamy drugą kartę
+                    await claimTab();
+                    const blob = await P.store.load(); // jeszcze raz: druga karta mogła przed chwilą coś dopisać
+                    const res = await P.open(blob, pw);
+                    onOpened(res.data, res.session, res.migrated, blob.rev);
+                } catch (x) { freeTab(); setErr(x.message); setBusy(false); }
             };
             return (
                 <div className="max-w-md mx-auto px-4 py-16">
-                    <div className="text-5xl mb-4">🔒</div>
+                    <img src="/podopieczni-icon-192.png" alt="" className="w-20 h-20 mb-4" />
                     <h1 className="text-3xl font-black mb-2">Teczka podopiecznych</h1>
                     <p className="text-slate-400 mb-6">Teczka jest zablokowana. Wpisz swoje hasło (codzienne albo zapasowe).</p>
+                    {info && <p className="text-sm text-amber-200 bg-amber-500/10 border border-amber-400/30 rounded-xl p-3 mb-4">{info}</p>}
                     <form onSubmit={unlock} className="card p-6 space-y-4">
                         <input type="password" autoFocus autoComplete="current-password" className="field" value={pw} onChange={e => setPw(e.target.value)} placeholder="Hasło do Teczki" />
                         {err && <p className="text-sm text-red-300">{err}</p>}
@@ -220,10 +269,17 @@
         }
 
         // ---------- kartka dokumentu ----------
-        function Paper({ html, editable, streaming, paperRef }) {
-            return <div ref={paperRef} contentEditable={!!editable && !streaming} suppressContentEditableWarning={true}
-                className={'doc-paper outline-none focus:ring-2 focus:ring-emerald-400 ' + (streaming ? 'doc-caret' : '')}
-                dangerouslySetInnerHTML={{ __html: sanitize(html) }} />;
+        // Treść wpisujemy do DOM ręcznie: gdyby robił to React, każdy zapis szkicu przerzucałby kursor na początek kartki.
+        function Paper({ html, editable, streaming, paperRef, onEdit }) {
+            const last = useRef(null);
+            React.useLayoutEffect(() => {
+                if (last.current === html) return;
+                paperRef.current.innerHTML = sanitize(html);
+                last.current = html;
+            }, [html]);
+            const edited = () => { last.current = sanitize(paperRef.current.innerHTML); if (onEdit) onEdit(last.current); };
+            return <div ref={paperRef} contentEditable={!!editable && !streaming} suppressContentEditableWarning={true} onInput={edited}
+                className={'doc-paper outline-none focus:ring-2 focus:ring-emerald-400 ' + (streaming ? 'doc-caret' : '')} />;
         }
 
         function ExportBar({ getHtml, filename, title, extra }) {
@@ -240,17 +296,35 @@
             );
         }
 
+        const HideContext = React.createContext(null);
         function PromptPreview({ text }) {
+            const hide = React.useContext(HideContext);
+            const [word, setWord] = useState('');
+            const add = () => { if (word.trim().length < 3) return; hide(word.trim()); setWord(''); };
             return (
                 <details className="rounded-xl border border-emerald-500/30 bg-emerald-500/5 p-3 text-sm">
                     <summary className="cursor-pointer font-bold text-emerald-300"><i className="ph-bold ph-eye"></i> Co dokładnie trafi do AI (sprawdź przed wysłaniem)</summary>
                     <pre className="whitespace-pre-wrap text-slate-300 text-xs leading-relaxed mt-3 max-h-80 overflow-auto">{text}</pre>
-                    <p className="text-xs text-slate-400 mt-2">Imiona, nazwisko, data urodzenia i PESEL są zamieniane na [imię] / [data urodzenia] / [PESEL]. Numery orzeczeń, poradnie i grupa w ogóle nie są wysyłane. Do tego idzie stała instrukcja z przepisami (ta sama co w Asystencie Pedagoga).</p>
+                    <p className="text-xs text-slate-400 mt-2">Dane dziecka są zamieniane na [imię] / [data urodzenia] / [PESEL], a inne osoby, adresy i miejscowości na [osoba] / [adres] / [miejscowość]. Numery orzeczeń, poradnie i grupa w ogóle nie są wysyłane. Do tego idzie stała instrukcja z przepisami (ta sama co w Asystencie Pedagoga).</p>
+                    <p className="text-xs text-amber-200 mt-2"><strong>Przejrzyj tekst przed wysłaniem</strong> – automat nie rozpozna każdego nazwiska. Jeśli coś zostało, wpisz to tutaj, a Teczka będzie to ukrywać zawsze (także w odmianie):</p>
+                    <div className="flex gap-2 mt-2">
+                        <input className="field" value={word} onChange={e => setWord(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); add(); } }} placeholder="np. Nowicka" />
+                        <button type="button" className="btn btn-soft" onClick={add} disabled={word.trim().length < 3}><i className="ph-bold ph-eye-slash"></i>Ukryj</button>
+                    </div>
                 </details>
             );
         }
 
         // ---------- zakładki dziecka ----------
+        // Szkic = to, co jest wpisane, ale jeszcze nie zapisane. Leży w karcie dziecka (zaszyfrowany razem z resztą),
+        // więc przeżywa zmianę zakładki, dziecka, blokadę i zamknięcie przeglądarki. Nigdy nie jest materiałem dla AI.
+        function useDraft(child, set, key, initial) {
+            const draft = Object.assign({}, initial, (child.szkice || {})[key]);
+            const patch = (p) => set(c => ({ szkice: Object.assign({}, c.szkice, { [key]: Object.assign({}, initial, (c.szkice || {})[key], p) }) }));
+            const clear = () => set(c => { const n = Object.assign({}, c.szkice); delete n[key]; return { szkice: n }; });
+            return [draft, patch, clear];
+        }
+
         function TabDane({ child, set, settings }) {
             const age = P.ageYears(child.dataUr);
             const toggleProg = (id) => set({ programy: child.programy.includes(id) ? child.programy.filter(p => p !== id) : [...child.programy, id] });
@@ -351,13 +425,15 @@
         }
 
         function TabObserwacje({ child, set }) {
-            const [data, setData] = useState(today());
-            const [tekst, setTekst] = useState('');
+            const [draft, patchDraft, clearDraft] = useDraft(child, set, 'obserwacja', { data: '', tekst: '' });
+            const tekst = draft.tekst, data = draft.data || today();
+            const setTekst = (t) => patchDraft({ tekst: t });
+            const setData = (d) => patchDraft({ data: d });
             const add = (e) => {
                 e.preventDefault();
                 if (!tekst.trim()) return;
-                set({ notatki: [{ id: P.uid(), data, tekst: tekst.trim() }, ...child.notatki] });
-                setTekst('');
+                set(c => ({ notatki: [{ id: P.uid(), data, tekst: tekst.trim() }, ...c.notatki] }));
+                clearDraft();
             };
             const sorted = child.notatki.slice().sort((a, b) => String(b.data).localeCompare(String(a.data)));
             return (
@@ -384,58 +460,68 @@
             );
         }
 
-        function TabGeneruj({ child, set, settings }) {
+        function TabGeneruj({ child, ctx, set, settings }) {
             const defaultModule = child.programy.includes('wwrd') && !child.programy.includes('ks') ? 'wwrd' : 'dokumenty';
-            const [module, setModule] = useState(defaultModule);
-            const [docType, setDocType] = useState(defaultModule === 'wwrd' ? 'ipww' : 'ipet');
-            const [length, setLength] = useState('epic');
-            const [withNotes, setWithNotes] = useState(true);
-            const docsWithText = child.dokumenty.filter(d => d && d.tekst).length;
-            const [withDocs, setWithDocs] = useState(true);
-            const [extra, setExtra] = useState('');
-            const [cel, setCel] = useState('');
-            const [headers, setHeaders] = useState('');
-            const [text, setText] = useState('');
+            const [d, patch, clearDraft] = useDraft(child, set, 'generuj', {
+                module: defaultModule, docType: defaultModule === 'wwrd' ? 'ipww' : 'ipet', length: 'epic', withNotes: true, withDocs: true,
+                extra: '', cel: '', headers: '', html: '', meta: null, zapisId: '', zapisany: false
+            });
+            const { module, docType, length, withNotes, withDocs, extra, cel, headers } = d;
+            const setField = (k) => (v) => patch({ [k]: v });
+            const setLength = setField('length'), setWithNotes = setField('withNotes'), setWithDocs = setField('withDocs');
+            const setExtra = setField('extra'), setCel = setField('cel'), setHeaders = setField('headers'), setDocType = setField('docType');
+            const pickModule = (m, t) => patch({ module: m, docType: t });
+            const docsWithText = child.dokumenty.filter(x => x && x.tekst).length;
+            const [live, setLive] = useState('');
             const [streaming, setStreaming] = useState(false);
-            const [doneMeta, setDoneMeta] = useState(null);
             const [err, setErr] = useState('');
-            const [saved, setSaved] = useState(false);
             const paperRef = useRef(null);
             const types = module === 'wwrd' ? AD.WWRD_DOC_TYPES : AD.DOC_TYPES;
 
-            const input = Object.assign(P.aiInput(child, { module, docType, withNotes, withDocs, extra, cel, oddzial: settings.oddzial }), { customHeaders: headers });
+            // Nagłówki z druku placówki też wpisuje człowiek i trafiają też do instrukcji systemowej – muszą być bez danych.
+            const cleanHeaders = P.scrub(headers, ctx);
+            const input = Object.assign(P.aiInput(ctx, { module, docType, withNotes, withDocs, extra, cel, oddzial: settings.oddzial }), { customHeaders: cleanHeaders });
             const userPrompt = AD.buildUserPrompt(input);
 
             const run = async () => {
-                setErr(''); setSaved(false); setDoneMeta(null); setText('');
+                setErr('');
                 if (IS_LOCAL) return setErr('Plik otwarty lokalnie – AI działa tylko na eduboxpro.pl.');
-                const system = AD.buildSystemPrompt({ module, docType, length, customHeaders: headers });
+                if (d.html && !d.zapisany && !window.confirm('Poprzedni dokument nie jest zapisany w Historii. Napisać nowy i go zastąpić?')) return;
+                const system = AD.buildSystemPrompt({ module, docType, length, customHeaders: cleanHeaders });
                 try {
-                    assertNoLeak(userPrompt, child); // instrukcja systemowa jest stała – bez danych dziecka
-                    setStreaming(true);
-                    const res = await DT.streamChat({ system, prompt: userPrompt, temperature: 0.4, model: STRONG_DOCS.includes(docType) ? 'strong' : 'balanced', verbosity: length === 'zwiezle' ? 'low' : undefined }, (t) => setText(t));
+                    assertNoLeak(userPrompt, ctx); // w instrukcji systemowej jedyny tekst od człowieka to cleanHeaders
+                    if (cleanHeaders) assertNoLeak(cleanHeaders, ctx);
+                    setLive(''); setStreaming(true);
+                    const res = await askAi({ system, prompt: userPrompt, temperature: 0.4, model: STRONG_DOCS.includes(docType) ? 'strong' : 'balanced', verbosity: length === 'zwiezle' ? 'low' : undefined }, (t) => setLive(t));
                     if (!res.text.trim()) throw new Error('AI nie zwróciło treści. Spróbuj ponownie za chwilę.');
-                    setText(res.text);
-                    setDoneMeta({ module, docType, interrupted: res.interrupted });
+                    const html = sanitize(DT.markPlaceholders(fillChild(DT.normalize(res.text), child)));
+                    patch({ html, meta: { module, docType, interrupted: res.interrupted }, zapisId: '', zapisany: false });
                 } catch (e) { setErr(e.message); }
                 finally { setStreaming(false); }
             };
 
-            const normalized = DT.normalize(text);
-            const html = DT.markPlaceholders(fillChild(normalized, child));
-            const check = doneMeta && module === 'dokumenty' ? AD.checkCompleteness(docType, DT.headingsOf(normalized)) : null;
+            const doneMeta = streaming ? null : d.meta;
+            const text = streaming ? live : d.html;
+            const html = streaming ? DT.markPlaceholders(fillChild(DT.normalize(live), child)) : d.html;
+            const check = doneMeta && doneMeta.module === 'dokumenty' ? AD.checkCompleteness(doneMeta.docType, DT.headingsOf(d.html)) : null;
             const exportHtml = () => sanitize(paperRef.current ? paperRef.current.innerHTML : html);
-            const filename = fileSafe(docLabel(module, docType) + '-' + P.fullName(child));
+            const label = doneMeta ? docLabel(doneMeta.module, doneMeta.docType) : docLabel(module, docType);
+            const filename = fileSafe(label + '-' + P.fullName(child));
+            const saved = d.zapisany;
+            // Ponowny zapis po poprawkach aktualizuje ten sam wpis w Historii, zamiast robić drugi.
             const save = () => {
-                set({ wygenerowane: [{ id: P.uid(), data: today(), module, docType, label: docLabel(module, docType), html: exportHtml() }, ...child.wygenerowane] });
-                setSaved(true);
+                const id = child.wygenerowane.some(w => w.id === d.zapisId) ? d.zapisId : P.uid();
+                const wpis = { id, data: today(), module: d.meta.module, docType: d.meta.docType, label, html: exportHtml() };
+                set(c => ({ wygenerowane: [wpis, ...c.wygenerowane.filter(w => w.id !== id)] }));
+                patch({ zapisId: id, zapisany: true });
             };
+            const discard = () => { if (d.zapisany || window.confirm('Usunąć ten szkic? Nie jest zapisany w Historii.')) clearDraft(); };
 
             return (
                 <div className="space-y-5">
                     <div className="flex flex-wrap gap-2">
-                        <button className="tab border border-slate-700" aria-pressed={module === 'dokumenty'} onClick={() => { setModule('dokumenty'); setDocType('ipet'); }}>Dokumenty przedszkola (KS)</button>
-                        <button className="tab border border-slate-700" aria-pressed={module === 'wwrd'} onClick={() => { setModule('wwrd'); setDocType('ipww'); }}>WWRD / „Za życiem”</button>
+                        <button className="tab border border-slate-700" aria-pressed={module === 'dokumenty'} onClick={() => pickModule('dokumenty', 'ipet')}>Dokumenty przedszkola (KS)</button>
+                        <button className="tab border border-slate-700" aria-pressed={module === 'wwrd'} onClick={() => pickModule('wwrd', 'ipww')}>WWRD / „Za życiem”</button>
                     </div>
                     <div className="grid sm:grid-cols-2 gap-4">
                         <Field label="Dokument"><select className="field" value={docType} onChange={e => setDocType(e.target.value)}>{types.map(t => <option key={t.id} value={t.id}>{t.full || t.label}</option>)}</select></Field>
@@ -453,44 +539,48 @@
                     {err && <p className="text-sm text-red-300 font-bold">{err}</p>}
                     {(text || streaming) && (
                         <div className="space-y-4">
-                            {doneMeta && <ExportBar getHtml={exportHtml} filename={filename} title={docLabel(module, docType)} extra={
-                                <button className="btn btn-main" onClick={save} disabled={saved}><i className="ph-bold ph-floppy-disk"></i>{saved ? 'Zapisano w historii' : 'Zapisz w Teczce'}</button>
-                            } />}
+                            {doneMeta && <ExportBar getHtml={exportHtml} filename={filename} title={label} extra={<>
+                                <button className="btn btn-main" onClick={save} disabled={saved}><i className="ph-bold ph-floppy-disk"></i>{saved ? 'Zapisano w historii' : d.zapisId ? 'Zapisz poprawki' : 'Zapisz w Teczce'}</button>
+                                <button className="btn btn-soft" onClick={discard}><i className="ph-bold ph-eraser"></i>Zamknij szkic</button>
+                            </>} />}
                             {doneMeta && doneMeta.interrupted && <p className="text-sm text-amber-200">Połączenie przerwało się przed końcem – dokument może być niepełny.</p>}
                             {check && <div className="text-xs text-slate-400">{check.label}: {check.okCount}/{check.items.length} {check.items.filter(i => !i.ok).length > 0 && <span className="text-amber-200">– brakuje: {check.items.filter(i => !i.ok).map(i => i.name).join(', ')}</span>}</div>}
-                            {doneMeta && <p className="text-xs text-slate-500">Możesz poprawiać tekst bezpośrednio na kartce. Żółte pola [uzupełnij…] wymagają Twoich danych.</p>}
-                            <Paper html={html} editable={!!doneMeta} streaming={streaming} paperRef={paperRef} />
+                            {doneMeta && <p className="text-xs text-slate-500">{label}. Możesz poprawiać tekst bezpośrednio na kartce – szkic zapisuje się sam. Żółte pola wymagają Twoich danych.</p>}
+                            <Paper html={html} editable={!!doneMeta} streaming={streaming} paperRef={paperRef} onEdit={(h) => patch({ html: h, zapisany: false })} />
                         </div>
                     )}
                 </div>
             );
         }
 
-        function TabPorada({ child, set }) {
-            const [mode, setMode] = useState('zachowanie');
-            const [q, setQ] = useState('');
-            const [answer, setAnswer] = useState('');
+        function TabPorada({ child, ctx, set }) {
+            const [d, patch] = useDraft(child, set, 'porada', { mode: 'zachowanie', q: '', answer: '', pytanie: '', saved: false });
+            const { mode, q, saved } = d;
+            const setMode = (v) => patch({ mode: v });
+            const setQ = (v) => patch({ q: v });
+            const [live, setLive] = useState('');
             const [busy, setBusy] = useState(false);
             const [err, setErr] = useState('');
-            const [saved, setSaved] = useState(false);
-            const prompts = SOS.buildSosPrompts(mode, P.adviceText(child, q), { place: 'przedszkole', age: SOS.AGES[0] });
+            const answer = busy ? live : d.answer;
+            const prompts = SOS.buildSosPrompts(mode, P.adviceText(ctx, q), { place: 'przedszkole', age: SOS.AGES[0] });
             const run = async () => {
-                setErr(''); setAnswer(''); setSaved(false);
+                setErr('');
                 if (!q.trim()) return setErr('Opisz sytuację albo zadaj pytanie.');
                 if (IS_LOCAL) return setErr('Plik otwarty lokalnie – AI działa tylko na eduboxpro.pl.');
                 try {
-                    assertNoLeak(prompts.prompt, child);
-                    setBusy(true);
-                    const res = await DT.streamChat({ system: prompts.system, prompt: prompts.prompt, model: 'strong' }, (t) => setAnswer(t));
-                    setAnswer(res.text);
+                    assertNoLeak(prompts.prompt, ctx);
+                    setLive(''); setBusy(true);
+                    const res = await askAi({ system: prompts.system, prompt: prompts.prompt, model: 'strong' }, (t) => setLive(t));
+                    patch({ answer: res.text, pytanie: q.trim(), saved: false });
                 } catch (e) { setErr(e.message); }
                 finally { setBusy(false); }
             };
             const advice = SOS.splitSosAnswer(answer).advice.split('[imię]').join(child.imie || '[imię]');
             const save = () => {
                 const body = advice.split(/\n+/).map(l => '<p>' + escapeHtml(l) + '</p>').join('');
-                set({ wygenerowane: [{ id: P.uid(), data: today(), module: 'porada', docType: mode, label: 'Porada: ' + q.trim().slice(0, 60), html: '<h1>Porada</h1><p><strong>Pytanie:</strong> ' + escapeHtml(q.trim()) + '</p>' + body }, ...child.wygenerowane] });
-                setSaved(true);
+                const wpis = { id: P.uid(), data: today(), module: 'porada', docType: mode, label: 'Porada: ' + d.pytanie.slice(0, 60), html: '<h1>Porada</h1><p><strong>Pytanie:</strong> ' + escapeHtml(d.pytanie) + '</p>' + body };
+                set(c => ({ wygenerowane: [wpis, ...c.wygenerowane] }));
+                patch({ saved: true });
             };
             return (
                 <div className="space-y-4">
@@ -554,7 +644,7 @@
             { id: 'historia', label: 'Historia', icon: 'ph-clock-counter-clockwise' }
         ];
 
-        function ChildView({ child, set, remove, tab, setTab, settings, onImport }) {
+        function ChildView({ child, ctx, set, remove, tab, setTab, settings, onImport }) {
             const dl = P.deadlines(child).filter(d => d.status !== 'ok');
             return (
                 <div className="space-y-5 min-w-0">
@@ -573,8 +663,9 @@
                         {tab === 'dane' && <TabDane child={child} set={set} settings={settings} />}
                         {tab === 'dokumenty' && <TabDokumenty child={child} set={set} onImport={onImport} />}
                         {tab === 'obserwacje' && <TabObserwacje child={child} set={set} />}
-                        {tab === 'generuj' && <TabGeneruj key={child.id} child={child} set={set} settings={settings} />}
-                        {tab === 'porada' && <TabPorada key={child.id} child={child} set={set} />}
+                        {/* Te dwie zostają zamontowane: AI może pisać dalej, gdy zaglądasz do innej zakładki. */}
+                        <div className={tab === 'generuj' ? '' : 'hidden'}><TabGeneruj child={child} ctx={ctx} set={set} settings={settings} /></div>
+                        <div className={tab === 'porada' ? '' : 'hidden'}><TabPorada child={child} ctx={ctx} set={set} /></div>
                         {tab === 'historia' && <TabHistoria key={child.id} child={child} set={set} />}
                     </div>
                 </div>
@@ -763,6 +854,8 @@
             const [modes, setModes] = useState({});
 
             const existing = vault.children.find(c => c.id === target) || null;
+            useEffect(() => { importDirty = step === 'review'; }, [step]);
+            useEffect(() => () => { importDirty = false; }, []);
             const setI = (patch) => setIdf(prev => Object.assign({}, prev, patch));
 
             const pick = async (e) => {
@@ -788,13 +881,13 @@
             };
 
             // Dziecko „robocze” do anonimizacji: imię i dane z formularza + to, co już jest w karcie (zdrobnienia, grupa, dokumenty).
-            const scrubChild = idf ? Object.assign({}, existing || P.newChild(), {
+            const scrubChild = idf ? P.withContext(Object.assign({}, existing || P.newChild(), {
                 imie: idf.imie || (existing && existing.imie) || '',
                 nazwisko: idf.nazwisko || (existing && existing.nazwisko) || '',
                 zdrobnienie: [existing && existing.zdrobnienie, idf.zdrobnienie].filter(Boolean).join(', '),
                 dataUr: idf.dataUr || (existing && existing.dataUr) || '',
                 dokumenty: [...((existing && existing.dokumenty) || []), { numer: idf.numer, poradnia: idf.poradnia }]
-            }) : null;
+            }), vault) : null;
             const anon = idf ? P.anonymizeDocText(text, scrubChild) : '';
             const prompts = idf ? P.cardExtractionPrompts(anon, idf.rodzaj, AD.ORZECZENIA) : null;
             const canAi = idf && idf.imie.trim() && idf.nazwisko.trim();
@@ -805,7 +898,7 @@
                 try {
                     assertNoLeak(prompts.prompt, scrubChild);
                     setAiBusy(true);
-                    const res = await DT.streamChat({ system: prompts.system, prompt: prompts.prompt, model: 'balanced', temperature: 0.2 });
+                    const res = await askAi({ system: prompts.system, prompt: prompts.prompt, model: 'balanced', temperature: 0.2 });
                     const card = P.parseCardJson(res.text, AD.ORZECZENIA);
                     const fill = (s) => String(s || '').split('[imię]').join(idf.imie.split(' ')[0] || '[imię]');
                     setAi({ rozpoznanie: fill(card.rozpoznanie), mocneStrony: fill(card.mocneStrony), trudnosci: fill(card.trudnosci), zalecenia: fill(card.zalecenia) });
@@ -838,6 +931,7 @@
                 });
                 if (ai) FIELD_LABELS.forEach(([k]) => { next[k] = P.mergeField(base[k], ai[k], modes[k] || 'dopisz'); });
                 update(v => Object.assign({}, v, { children: existing ? v.children.map(c => c.id === existing.id ? next : c) : [...v.children, next] }));
+                importDirty = false;
                 onDone(next.id);
             };
 
@@ -960,7 +1054,7 @@
                         <h2 className="text-xl font-black text-slate-100 mb-1"><i className="ph-bold ph-shield-check text-emerald-300"></i> Jak to działa</h2>
                         <p>Wszystko, co tu wpiszesz, jest zaszyfrowane Twoim hasłem i zostaje <strong>w tej przeglądarce na tym komputerze</strong>. Nic nie trafia do chmury.</p>
                         <p>Gdy prosisz AI o dokument lub poradę, wysyłany jest tylko opis bez imienia, nazwiska, daty urodzenia i numerów dokumentów – możesz to sprawdzić w „Co dokładnie trafi do AI”. Imię wstawia przeglądarka dopiero na gotowej kartce.</p>
-                        <p>Po {LOCK_MINUTES} minutach bezczynności Teczka sama się blokuje. Raz w tygodniu pobierz <strong>kopię zapasową</strong> (też zaszyfrowaną) – wyczyszczenie danych przeglądarki usunęłoby Teczkę.</p>
+                        <p>Po {LOCK_MINUTES} minutach bezczynności Teczka sama się blokuje. Raz w tygodniu Teczka przypomni o <strong>kopii zapasowej</strong> (też zaszyfrowanej) – wyczyszczenie danych przeglądarki albo awaria komputera usunęłyby Teczkę.</p>
                     </div>
                     <div className="card p-6">
                         <h2 className="text-lg font-black mb-3">Przydatne narzędzia EduBox</h2>
@@ -1003,10 +1097,11 @@
         }
 
         function Settings({ vault, update, session, setSession, wipe, close }) {
+            const last = Date.parse(vault.settings.ostatniaKopia || '');
             const [editId, setEditId] = useState(null);
             const [adding, setAdding] = useState(false);
             const [note, setNote] = useState('');
-            const after = (txt) => { setNote(txt + ' Kopie zapasowe zrobione WCZEŚNIEJ otwierają się starymi hasłami – pobierz nową kopię.'); };
+            const after = (txt) => { update(v => Object.assign({}, v, { settings: Object.assign({}, v.settings, { ostatniaKopia: '' }) })); setNote(txt + ' Kopie zapasowe zrobione WCZEŚNIEJ otwierają się starymi hasłami – pobierz nową kopię.'); };
             return (
                 <div className="card p-6 space-y-6 min-w-0">
                     <div className="flex justify-between items-center"><h2 className="text-xl font-black">Ustawienia</h2><button className="btn btn-soft" onClick={close}><i className="ph-bold ph-x"></i>Zamknij</button></div>
@@ -1015,6 +1110,11 @@
                             {AD.ODDZIALY.map(o => <option key={o.id} value={o.id}>{o.label}</option>)}
                         </select>
                     </Field>
+                    <div>
+                        <Field label="Zawsze ukrywaj przed AI" local><textarea className="field" value={vault.settings.ukryj} onChange={e => update(v => Object.assign({}, v, { settings: Object.assign({}, v.settings, { ukryj: e.target.value }) }))} placeholder={'Każde w osobnej linii, np.\nNowicka\nPrzedszkole Słoneczko'} /></Field>
+                        <p className="text-xs text-slate-500 mt-2">Nazwiska koleżanek z pracy, rodziców, specjalistów, nazwa przedszkola. Imiona i nazwiska wszystkich dzieci z Teczki są ukrywane same.</p>
+                    </div>
+                    <p className="text-sm text-slate-400">Ostatnia kopia zapasowa: <strong>{Number.isFinite(last) ? new Date(last).toLocaleDateString('pl-PL') : 'jeszcze nie było'}</strong></p>
                     <div className="space-y-3">
                         <span className="lbl">Hasła do tej Teczki</span>
                         <p className="text-sm text-slate-400">Każde hasło otwiera te same dane. Dobrze mieć dwa: codzienne i zapasowe u drugiej osoby.</p>
@@ -1054,7 +1154,8 @@
 
         // ---------- aplikacja ----------
         function App() {
-            const [stage, setStage] = useState(() => readStored() ? 'locked' : 'setup');
+            const [stage, setStage] = useState('loading');
+            const [info, setInfo] = useState('');
             const [vault, setVault] = useState(null);
             const [selId, setSelId] = useState(null);
             const [tab, setTab] = useState('dane');
@@ -1067,21 +1168,38 @@
             const vaultRef = useRef(null);
             const timerRef = useRef(null);
             const pendingRef = useRef(false);
+            const revRef = useRef(null);          // numer wersji w bazie, od której zaczęliśmy
+            const chainRef = useRef(Promise.resolve(true)); // zapisy jeden po drugim
             const lastActive = useRef(Date.now());
 
-            const writeNow = useCallback(async (v) => {
-                if (!sessionRef.current || !v) return;
-                try {
-                    const sealed = await P.seal(v, sessionRef.current);
-                    localStorage.setItem(P.VAULT_KEY, JSON.stringify(sealed));
-                    pendingRef.current = false;
-                    setSaveState('Zapisano ' + new Date().toLocaleTimeString('pl-PL', { hour: '2-digit', minute: '2-digit' }));
-                } catch (e) {
-                    setSaveState('BŁĄD ZAPISU: ' + (e && e.name === 'QuotaExceededError' ? 'brak miejsca' : e.message));
-                }
+            // Gdzie zacząć: ekran hasła albo zakładanie Teczki.
+            const start = useCallback(async () => {
+                try { setStage((await P.store.load()) ? 'locked' : 'setup'); }
+                catch (e) { setInfo(e.message || String(e)); setStage('nodb'); }
+            }, []);
+            useEffect(() => { start(); }, [start]);
+
+            // Zwraca true dopiero, gdy dane naprawdę są w bazie. Przy błędzie zostają w pamięci karty.
+            const writeNow = useCallback((v) => {
+                chainRef.current = chainRef.current.then(async () => {
+                    if (!sessionRef.current || !v) return true;
+                    try {
+                        const sealed = await P.seal(v, sessionRef.current);
+                        revRef.current = await P.store.save(sealed, revRef.current);
+                        if (vaultRef.current === v) pendingRef.current = false;
+                        setSaveState('Zapisano ' + new Date().toLocaleTimeString('pl-PL', { hour: '2-digit', minute: '2-digit' }));
+                        return true;
+                    } catch (e) {
+                        pendingRef.current = true;
+                        setSaveState('BŁĄD ZAPISU: ' + (e && e.name === 'QuotaExceededError' ? 'brak miejsca na dysku' : (e && e.message) || e));
+                        return false;
+                    }
+                });
+                return chainRef.current;
             }, []);
 
             const update = useCallback((fn) => {
+                if (!vaultRef.current) return; // Teczka już zablokowana (np. spóźniona odpowiedź AI)
                 const next = fn(vaultRef.current);
                 vaultRef.current = next;
                 setVault(next);
@@ -1091,7 +1209,11 @@
                 timerRef.current = setTimeout(() => writeNow(vaultRef.current), 500);
             }, [writeNow]);
 
-            const opened = (data, session, migrated) => {
+            const opened = (data, session, migrated, rev) => {
+                revRef.current = rev == null ? null : rev;
+                setInfo('');
+                // Prosimy przeglądarkę, żeby nie czyściła tych danych sama przy braku miejsca.
+                if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
                 sessionRef.current = session;
                 setSessionView(session);
                 if (migrated) setTimeout(() => writeNow(data), 0);
@@ -1101,9 +1223,12 @@
                 lastActive.current = Date.now();
             };
 
-            const lock = useCallback(async () => {
+            const lock = useCallback(async (why) => {
                 clearTimeout(timerRef.current);
-                if (pendingRef.current) await writeNow(vaultRef.current);
+                // Niezapisane dane są tylko w tej karcie: gdy zapis się nie uda, nie zamykamy Teczki.
+                if (pendingRef.current && !(await writeNow(vaultRef.current))) return;
+                await chainRef.current;
+                importDirty = false;
                 sessionRef.current = null;
                 setSessionView(null);
                 setImportFor(null);
@@ -1112,8 +1237,18 @@
                 setSelId(null);
                 setShowSettings(false);
                 setSaveState('');
-                setStage(readStored() ? 'locked' : 'setup');
+                setInfo(typeof why === 'string' ? why : '');
+                setStage('locked');
+                freeTab();
             }, [writeNow]);
+
+            // Druga karta otwiera Teczkę: zapisujemy, co trzeba, i oddajemy jej miejsce.
+            useEffect(() => {
+                if (!channel) return;
+                const onMsg = (e) => { if (e.data === 'oddaj' && sessionRef.current) lock('Teczka została otwarta w innej karcie. Tutaj wszystko zapisano i zablokowano.'); };
+                channel.addEventListener('message', onMsg);
+                return () => channel.removeEventListener('message', onMsg);
+            }, [lock]);
 
             // Automatyczna blokada po bezczynności + ostrzeżenie przy zamykaniu karty w trakcie zapisu.
             useEffect(() => {
@@ -1121,36 +1256,55 @@
                 const touch = () => { lastActive.current = Date.now(); };
                 const evs = ['mousemove', 'keydown', 'click', 'touchstart', 'scroll'];
                 evs.forEach(e => window.addEventListener(e, touch, { passive: true }));
-                const iv = setInterval(() => { if (Date.now() - lastActive.current > LOCK_MINUTES * 60000) lock(); }, 20000);
+                const iv = setInterval(() => { if (!aiInProgress && Date.now() - lastActive.current > LOCK_MINUTES * 60000) lock(); }, 20000);
                 const before = (e) => { if (pendingRef.current) { e.preventDefault(); e.returnValue = ''; } };
                 window.addEventListener('beforeunload', before);
                 return () => { evs.forEach(e => window.removeEventListener(e, touch)); clearInterval(iv); window.removeEventListener('beforeunload', before); };
             }, [stage, lock]);
 
-            if (stage === 'setup') return <Setup onImported={() => setStage('locked')} onCreated={(s) => { const v = P.emptyVault(); opened(v, s); writeNow(v); }} />;
-            if (stage === 'locked' || !vault) return <Locked onOpened={opened} onImported={() => setStage('locked')} />;
+            if (stage === 'loading') return <p className="p-8 text-slate-400">Otwieram…</p>;
+            if (stage === 'nodb') return <div className="max-w-md mx-auto px-4 py-16"><h1 className="text-2xl font-black mb-3">Nie mogę otworzyć Teczki</h1><p className="text-red-300 mb-4">{info}</p><button className="btn btn-main" onClick={() => location.reload()}>Spróbuj ponownie</button></div>;
+            if (stage === 'setup') return <Setup onImported={() => setStage('locked')} onCreated={async (s) => {
+                await claimTab();
+                if (await P.store.load()) { freeTab(); setInfo('W tej przeglądarce jest już Teczka – otwórz ją hasłem.'); setStage('locked'); return; }
+                const v = P.emptyVault(); opened(v, s, false, 0); writeNow(v);
+            }} />;
+            if (stage === 'locked' || !vault) return <Locked info={info} onOpened={opened} onImported={() => setStage('locked')} />;
 
             const child = vault.children.find(c => c.id === selId);
-            const setChild = (id) => (patch) => update(v => Object.assign({}, v, { children: v.children.map(c => c.id === id ? Object.assign({}, c, patch, { zmieniono: new Date().toISOString() }) : c) }));
-            const addChild = () => { setImportFor(null); const c = P.newChild(); update(v => Object.assign({}, v, { children: [...v.children, c] })); setSelId(c.id); setTab('dane'); setShowSettings(false); };
+            const setChild = (id) => (patch) => update(v => Object.assign({}, v, { children: v.children.map(c => c.id === id ? Object.assign({}, c, typeof patch === 'function' ? patch(c) : patch, { zmieniono: new Date().toISOString() }) : c) }));
+            const addChild = () => { if (!mayLeaveImport()) return; setImportFor(null); const c = P.newChild(); update(v => Object.assign({}, v, { children: [...v.children, c] })); setSelId(c.id); setTab('dane'); setShowSettings(false); };
             const removeChild = (c) => () => {
                 if (!window.confirm(`Usunąć ${P.fullName(c) || 'to dziecko'} z Teczki razem z dokumentami, obserwacjami i historią?`)) return;
                 update(v => Object.assign({}, v, { children: v.children.filter(x => x.id !== c.id) }));
                 setSelId(null);
             };
-            const openChild = (id, t) => { setImportFor(null); setSelId(id); setTab(t || 'dane'); setShowSettings(false); };
+            const openChild = (id, t) => { if (!mayLeaveImport()) return; setImportFor(null); setSelId(id); setTab(t || 'dane'); setShowSettings(false); };
             const backup = async () => {
-                const sealed = await P.seal(vaultRef.current, sessionRef.current);
-                downloadJson(sealed, `teczka-podopiecznych-${today()}.json`);
+                const mark = (v) => Object.assign({}, v, { settings: Object.assign({}, v.settings, { ostatniaKopia: new Date().toISOString() }) });
+                try {
+                    downloadJson(await P.seal(mark(vaultRef.current), sessionRef.current), `teczka-podopiecznych-${today()}.json`);
+                    update(mark);
+                } catch (e) { window.alert('Nie udało się zrobić kopii: ' + e.message); }
             };
+            const lockByHand = () => {
+                if (aiInProgress && !window.confirm('AI jeszcze pisze. Zablokować teraz i stracić ten tekst?')) return;
+                if (mayLeaveImport()) lock();
+            };
+            const kopia = P.backupStatus(vault);
+            const saveError = saveState.startsWith('BŁĄD');
+            const hideWord = (w) => update(v => Object.assign({}, v, { settings: Object.assign({}, v.settings, { ukryj: [v.settings.ukryj, w].filter(Boolean).join('\n') }) }));
             const setSession = (sNew) => {
                 sessionRef.current = sNew;
                 setSessionView(sNew);
                 writeNow(vaultRef.current);
             };
-            const wipe = () => {
+            const wipe = async () => {
                 if (window.prompt('Aby usunąć WSZYSTKIE dane Teczki z tej przeglądarki, wpisz: USUŃ') !== 'USUŃ') return;
-                try { localStorage.removeItem(P.VAULT_KEY); } catch (e) {}
+                clearTimeout(timerRef.current);
+                await chainRef.current;
+                try { await P.store.clear(); } catch (e) { return window.alert('Nie udało się usunąć danych: ' + e.message); }
+                freeTab();
                 pendingRef.current = false;
                 sessionRef.current = null; vaultRef.current = null; setSessionView(null); setImportFor(null);
                 setVault(null); setSelId(null); setShowSettings(false); setStage('setup');
@@ -1163,22 +1317,31 @@
                 .sort((a, b) => (a.nazwisko + a.imie).localeCompare(b.nazwisko + b.imie, 'pl'));
 
             return (
-                <div>
+                <HideContext.Provider value={hideWord}><div>
                     <header className="border-b border-slate-800 bg-slate-950/95 sticky top-0 z-20 backdrop-blur">
                         <div className="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
-                            <button className="font-black text-lg tracking-tight text-left" onClick={() => { setSelId(null); setShowSettings(false); setImportFor(null); }}>🗂️ Teczka <span className="text-emerald-300">podopiecznych</span></button>
+                            <button className="font-black text-lg tracking-tight text-left" onClick={() => { if (!mayLeaveImport()) return; setSelId(null); setShowSettings(false); setImportFor(null); }}><img src="/podopieczni-icon-192.png" alt="" className="inline-block w-8 h-8 mr-2 align-middle" />Teczka <span className="text-emerald-300">podopiecznych</span></button>
                             <div className="flex flex-wrap items-center gap-2">
                                 <span className={'text-xs mr-1 ' + (saveState.startsWith('BŁĄD') ? 'text-red-300 font-bold' : 'text-slate-500')}>{sessionView ? <span className="hidden md:inline">🔑 {P.slotLabel(sessionView)} · </span> : null}{saveState}</span>
                                 <button className="btn btn-soft" onClick={backup} title="Pobierz zaszyfrowaną kopię"><i className="ph-bold ph-download-simple"></i><span className="hidden sm:inline">Kopia zapasowa</span></button>
-                                <button className="btn btn-soft" onClick={() => { setShowSettings(true); setSelId(null); setImportFor(null); }} title="Ustawienia"><i className="ph-bold ph-gear"></i></button>
-                                <button className="btn btn-main" onClick={lock}><i className="ph-bold ph-lock"></i><span className="hidden sm:inline">Zablokuj</span></button>
+                                <button className="btn btn-soft" onClick={() => { if (!mayLeaveImport()) return; setShowSettings(true); setSelId(null); setImportFor(null); }} title="Ustawienia"><i className="ph-bold ph-gear"></i></button>
+                                <button className="btn btn-main" onClick={lockByHand}><i className="ph-bold ph-lock"></i><span className="hidden sm:inline">Zablokuj</span></button>
                             </div>
                         </div>
                     </header>
+                    {saveError && <div className="max-w-7xl mx-auto px-4 pt-4"><div role="alert" className="flex flex-wrap items-center gap-3 rounded-xl border border-red-500/50 bg-red-500/10 p-3 text-sm text-red-200">
+                        <span className="flex-1 min-w-[220px]"><strong>Ostatnie zmiany nie są zapisane.</strong> {saveState.replace('BŁĄD ZAPISU: ', 'Powód: ')}. Nie zamykaj tej karty – najpierw pobierz kopię.</span>
+                        <button className="btn btn-soft" onClick={() => writeNow(vaultRef.current)}>Spróbuj ponownie</button>
+                        <button className="btn btn-main" onClick={backup}>Pobierz kopię</button>
+                    </div></div>}
+                    {!saveError && kopia.potrzebna && <div className="max-w-7xl mx-auto px-4 pt-4"><div className="flex flex-wrap items-center gap-3 rounded-xl border border-amber-400/40 bg-amber-500/10 p-3 text-sm text-amber-100">
+                        <span className="flex-1 min-w-[220px]"><strong>{kopia.dni == null ? 'Ta Teczka nie ma aktualnej kopii zapasowej.' : `Ostatnia kopia zapasowa: ${kopia.dni} dni temu.`}</strong> Pobierz ją i przenieś na pendrive – to jedyny ratunek przy awarii komputera.</span>
+                        <button className="btn btn-main" onClick={backup}><i className="ph-bold ph-download-simple"></i>Pobierz kopię</button>
+                    </div></div>}
                     <main className="max-w-7xl mx-auto px-4 py-6 grid lg:grid-cols-[300px_minmax(0,1fr)] gap-6 items-start">
                         <aside className="card p-4 lg:sticky lg:top-20 space-y-3 min-w-0">
                             <button className="btn btn-main w-full" onClick={addChild}><i className="ph-bold ph-user-plus"></i>Dodaj dziecko</button>
-                            <button className="btn btn-soft w-full" onClick={() => { setImportFor('new'); setShowSettings(false); }}><i className="ph-bold ph-file-arrow-up"></i>Dodaj z dokumentu</button>
+                            <button className="btn btn-soft w-full" onClick={() => { if (!mayLeaveImport()) return; setImportFor('new'); setShowSettings(false); }}><i className="ph-bold ph-file-arrow-up"></i>Dodaj z dokumentu</button>
                             {vault.children.length > 4 && <input className="field" value={query} onChange={e => setQuery(e.target.value)} placeholder="Szukaj…" />}
                             {vault.children.length === 0 && <p className="text-sm text-slate-500 px-1">Nie ma jeszcze dzieci. Zacznij od „Dodaj dziecko”.</p>}
                             <ul className="space-y-1 max-h-[60vh] overflow-y-auto">
@@ -1192,11 +1355,16 @@
                         </aside>
                         {importFor ? <ImportDoc key={importFor} vault={vault} update={update} presetChildId={importFor === 'new' ? null : importFor} onCancel={() => setImportFor(null)} onDone={(id) => { setImportFor(null); setSelId(id); setTab('dane'); }} />
                             : showSettings ? <Settings vault={vault} update={update} session={sessionView} setSession={setSession} wipe={wipe} close={() => setShowSettings(false)} />
-                            : child ? <ChildView key={child.id} child={child} set={setChild(child.id)} remove={removeChild(child)} tab={tab} setTab={setTab} settings={vault.settings} onImport={() => setImportFor(child.id)} />
+                            : child ? <ChildView key={child.id} child={child} ctx={P.withContext(child, vault)} set={setChild(child.id)} remove={removeChild(child)} tab={tab} setTab={setTab} settings={vault.settings} onImport={() => setImportFor(child.id)} />
                             : <Dashboard vault={vault} openChild={openChild} onImport={() => setImportFor('new')} />}
                     </main>
-                </div>
+                </div></HideContext.Provider>
             );
+        }
+
+        // Wspólny Service Worker EduBox (własny podmieniłby go na całej domenie) – dzięki niemu Teczkę da się zainstalować.
+        if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+            window.addEventListener('load', () => { navigator.serviceWorker.register('/service-worker.js?v=5').catch(() => {}); });
         }
 
         ReactDOM.createRoot(document.getElementById('root')).render(<App />);
