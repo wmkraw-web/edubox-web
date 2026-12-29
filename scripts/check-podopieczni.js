@@ -317,17 +317,24 @@ test('scrub: inne dzieci z Teczki i lista „Zawsze ukrywaj”', () => {
 
 // Najprostsza atrapa IndexedDB: jedna baza, transakcja zatwierdzana po zakończeniu żądań, abort = brak zmian.
 function fakeIdb() {
-  const data = new Map();
+  const stores = {};
   const later = (fn) => setTimeout(fn, 0);
-  return { data, open: () => {
+  return { open: () => {
     const r = {};
-    later(() => { r.result = { createObjectStore() {}, close() {}, transaction: () => {
-      const tx = {}, work = new Map(data); let pending = 0, dead = false;
-      const fin = () => later(() => { if (!pending && !dead) { dead = true; data.clear(); work.forEach((v, k) => data.set(k, v)); tx.oncomplete(); } });
-      tx.abort = () => { dead = true; later(() => tx.onabort()); };
-      tx.objectStore = () => ({ get(k) { const q = {}; pending++; later(() => { q.result = work.get(k); q.onsuccess(); pending--; fin(); }); return q; }, put(v, k) { work.set(k, JSON.parse(JSON.stringify(v))); }, clear() { work.clear(); fin(); } });
-      return tx;
-    } }; r.onsuccess(); });
+    later(() => {
+      r.result = { objectStoreNames: { contains: n => n in stores }, createObjectStore: (n) => { stores[n] = new Map(); }, close() {}, transaction: (names) => {
+        const tx = {}, work = {}; let pending = 0, dead = false;
+        [].concat(names).forEach(n => { work[n] = new Map(stores[n]); });
+        const fin = () => later(() => { if (!pending && !dead) { dead = true; Object.assign(stores, work); tx.oncomplete(); } });
+        const req = (get) => { const q = {}; pending++; later(() => { q.result = get(); q.onsuccess(); pending--; fin(); }); return q; };
+        tx.abort = () => { dead = true; later(() => tx.onabort()); };
+        tx.objectStore = (n) => ({ get: k => req(() => work[n].get(k)), getAllKeys: () => req(() => [...work[n].keys()]), put(v, k) { work[n].set(k, v); fin(); }, delete(k) { work[n].delete(k); fin(); }, clear() { work[n].clear(); fin(); } });
+        fin();
+        return tx;
+      } };
+      if (r.onupgradeneeded) r.onupgradeneeded();
+      r.onsuccess();
+    });
     return r;
   } };
 }
@@ -362,6 +369,77 @@ test('kopia: przypomina, gdy jej nie ma albo po 7 dniach ze zmianami', () => {
   assert(!P.backupStatus(v('2026-10-18T10:00:00Z', '2026-10-20T10:00:00Z'), NOW).potrzebna, '3 dni');
 });
 
+// ---------- etap 2 (29.12.2026): dziennik, cele, oryginały ----------
+const dz = Object.assign(P.newChild(), { id: 'dz', imie: 'Zofia', nazwisko: 'Testowa',
+  notatki: [{ id: '1', data: '2026-10-05', kat: 'komunikacja', tekst: 'Zosia pokazała łyżkę przy śniadaniu.' }, { id: '2', data: '2026-10-07', kat: 'rodzic', tekst: 'Mama mówi o rozwodzie.' }, { id: '3', data: '2026-09-01', tekst: 'Stary wpis bez kategorii.' }],
+  cele: [{ id: 'g', tekst: 'Zosia myje ręce', kat: 'samodzielnosc', status: 'aktywny', oceny: [{ id: 'o2', data: '2026-10-06', poziom: 3, tekst: 'Zosi pomogła Marzena' }, { id: 'o1', data: '2026-09-06', poziom: 1, tekst: '' }] }],
+  dokumenty: [{ id: 'd', rodzaj: 'opinia', wydany: '2026-10-01' }], wygenerowane: [{ id: 'w', data: '2026-10-08', label: 'IPET' }], terminy: [{ id: 't', co: 'Zespół', data: '2026-10-02', zrobione: true }, { id: 't2', co: 'Przyszły', data: '2027-01-01' }] });
+test('dziennik: oś czasu łączy wszystko, najnowsze najpierw', () => {
+  assert(P.timeline(dz).map(e => e.id).join() === 'w,2,o2,1,t,d,o1,3', P.timeline(dz).map(e => e.id).join());
+});
+test('dziennik: szukanie bez polskich znaków, kategoria, zakres dat', () => {
+  assert(P.timeline(dz, { q: 'sniadaniu LYZKE' }).map(e => e.id).join() === '1', 'szukanie');
+  assert(P.timeline(dz, { kat: 'samodzielnosc' }).map(e => e.id).join() === 'o2,o1', 'kategoria');
+  assert(P.timeline(dz, { typ: 'wpis', od: '2026-10-01', do: '2026-10-06' }).map(e => e.id).join() === '1', 'zakres');
+});
+test('cele: postęp od pierwszej do ostatniej oceny, wklejona lista bez numerów', () => {
+  const p = P.goalProgress(dz.cele[0]);
+  assert(p.pierwsza.id === 'o1' && p.ostatnia.id === 'o2' && p.zmiana === 2, JSON.stringify(p));
+  assert(P.parseGoals('1. Myje ręce\n\n- Mówi „pić”\n• 3 razy klaszcze').join('|') === 'Myje ręce|Mówi „pić”|3 razy klaszcze', P.parseGoals('1. Myje ręce\n\n- Mówi „pić”\n• 3 razy klaszcze').join('|'));
+});
+test('do AI: cele i kategorie tak, „Kontakt z rodzicem” i imiona nigdy', () => {
+  ['ipet', 'wopfu'].forEach(docType => {
+    const t = AD.buildUserPrompt(P.aiInput(dz, { docType }));
+    assert(/\(Komunikacja\): \[imię\] pokazała/.test(t) && /CELE I POSTĘPY/.test(t) && /z podpowiedzią/.test(t), t);
+    assert(!/rozwodzie|Zosi|Marzen/.test(t), 'wyciek: ' + t);
+  });
+  assert(!/CELE I POSTĘPY/.test(P.aiInput(dz, { docType: 'ipet', withGoals: false }).files), 'withGoals:false');
+  const tylkoRodzic = Object.assign({}, dz, { notatki: [dz.notatki[1]] });
+  assert(!/NOTATKI/.test(P.aiInput(tylkoRodzic, { docType: 'ipet' }).files), 'pusty dział notatek');
+});
+test('wpis dla grupy: tylko zaznaczone dzieci, dopisek tylko u jednego', () => {
+  const v = P.migrate({ children: [{ id: 'a' }, { id: 'b' }, { id: 'c' }] });
+  const r = P.addGroupEntry(v, { data: '2026-10-10', kat: 'relacje', tekst: 'Zabawa w kole', dopiski: { b: 'Prowadziła' }, dzieci: ['a', 'b'] });
+  assert(r.children[0].notatki[0].tekst === 'Zabawa w kole' && r.children[1].notatki[0].tekst === 'Zabawa w kole\nProwadziła' && r.children[2].notatki.length === 0 && r.children[0].notatki[0].id !== r.children[1].notatki[0].id, JSON.stringify(r));
+});
+test('oryginał: zaszyfrowany, otwiera się bez zmian, podmiana id wykryta', async () => {
+  const s = await P.createSession('dobre-haslo-123');
+  const rec = await P.sealFile(new Blob(['Katarzyna Kowalska PDF']), s, 'plik1');
+  assert(!(await rec.ct.text()).includes('Kowalska') && !JSON.stringify(rec).includes('Kowalska'), 'jawna treść');
+  const back = await P.openFile(rec, s, 'application/pdf');
+  assert(await back.text() === 'Katarzyna Kowalska PDF' && back.type === 'application/pdf');
+  let m = ''; try { await P.openFile(Object.assign({}, rec, { id: 'plik2' }), s); } catch (e) { m = e.message; }
+  assert(/uszkodzony/.test(m), 'podmieniony plik otwarty');
+});
+test('kopia z oryginałami: zapis i odczyt, urwana odrzucona, stara .json działa', async () => {
+  const s = await P.createSession('dobre-haslo-123');
+  const sealed = await P.seal({ children: [dz] }, s);
+  const f1 = await P.sealFile(new Blob(['pierwszy']), s, 'p1'), f2 = await P.sealFile(new Blob(['drugi plik']), s, 'p2');
+  const kopia = P.packBackup(sealed, [f1, f2]);
+  assert(!/Zofia|Testowa/.test(await kopia.text()), 'jawne dane w kopii');
+  const u = await P.unpackBackup(kopia);
+  const o = await P.open(u.sealed, 'dobre-haslo-123');
+  assert(o.data.children[0].imie === 'Zofia' && await (await P.openFile(u.files[1], o.session)).text() === 'drugi plik', 'odczyt');
+  let m = ''; try { await P.unpackBackup(kopia.slice(0, kopia.size - 3)); } catch (e) { m = e.message; }
+  assert(/niepełna/.test(m), 'urwana kopia: ' + m);
+  assert((await P.unpackBackup(new Blob([JSON.stringify(sealed)]))).sealed.ct === sealed.ct, 'stara kopia');
+  m = ''; try { await P.unpackBackup(new Blob(['byle co'])); } catch (e) { m = e.message; }
+  assert(/nie jest kopia/.test(m), m);
+});
+test('pliki w bazie: wczytanie kopii podmienia całość, sprzątanie usuwa tylko osierocone', () => withBrowser(async () => {
+  const s = await P.createSession('dobre-haslo-123');
+  const f = async (id) => P.sealFile(new Blob([id]), s, id);
+  await P.store.save(await P.seal({ x: 1 }, s), 0);
+  await P.store.putFile(await f('stary'));
+  assert(await P.store.replaceAll(await P.seal({ x: 2 }, s), [await f('n1'), await f('n2')]) === 2, 'rev');
+  assert(!(await P.store.getFile('stary')) && (await P.store.getFiles(['n1', 'n2', 'brak'])).length === 2, 'podmiana');
+  assert(await P.store.cleanFiles(['n1']) === 1 && await P.store.getFile('n1') && !(await P.store.getFile('n2')), 'sprzątanie');
+  let m = ''; try { await P.store.putFile({ id: 'x', ct: 'jawne' }); } catch (e) { m = e.message; }
+  assert(/niezaszyfrowanego/.test(m), 'przyjęło jawny plik');
+  await P.store.clear();
+  assert(!(await P.store.load()) && !(await P.store.getFile('n1')), 'usuwanie wszystkiego');
+}));
+
 // ---------- strona ----------
 const page = fs.readFileSync(path.join(ROOT, 'podopieczni.html'), 'utf8');
 test('strona: noindex i wykluczona z mapy strony', () => {
@@ -374,9 +452,10 @@ test('strona: bez Firebase, Google Analytics i global-core (dane nie mogą wyjś
   assert(!/firebase|googletagmanager|gtag\(|global-core\.js|cookie-consent/i.test(page), 'strona ładuje coś, co wysyła dane');
 });
 test('strona: sejf tylko zaszyfrowany (baza dostaje wyłącznie wynik seal, localStorage – nic)', () => {
-  const saves = [...page.matchAll(/P\.store\.save\((\w+)/g)].map(m => m[1]);
+  const saves = [...page.matchAll(/P\.store\.(?:save|replaceAll)\((\w+)/g)].map(m => m[1]);
   assert(saves.length > 0 && saves.every(s => s === 'sealed'), 'niezaszyfrowany zapis: ' + saves.join(' | '));
   assert(!/(?:localStorage|sessionStorage)\.setItem|indexedDB/.test(page), 'strona zapisuje dane z pominięciem P.store');
+  assert([...page.matchAll(/P\.store\.putFile\(([^;]{0,30})/g)].every(m => m[1].startsWith('await P.sealFile(')), 'plik zapisany bez szyfrowania');
 });
 test('strona: biblioteki z CDN w przypiętych wersjach (także czytniki PDF/Word/OCR)', () => {
   const srcs = [...page.matchAll(/https:\/\/(?:unpkg\.com|cdn\.jsdelivr\.net|cdnjs\.cloudflare\.com)\/[^'"\s)]+/g)].map(m => m[0]);

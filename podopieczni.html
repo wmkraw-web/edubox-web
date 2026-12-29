@@ -66,7 +66,8 @@
         const LOCK_MINUTES = 15;
         const IS_LOCAL = location.protocol === 'file:';
 
-        const today = () => new Date().toISOString().slice(0, 10);
+        // Data lokalna, nie UTC: wpis tuż po północy ma mieć dzisiejszą datę.
+        const today = () => { const d = new Date(), p = (n) => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`; };
         const escapeHtml = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
         const sanitize = (h) => window.DOMPurify ? window.DOMPurify.sanitize(String(h || ''), {
             ALLOWED_TAGS: ['h1', 'h2', 'h3', 'p', 'ul', 'ol', 'li', 'table', 'thead', 'tbody', 'tr', 'th', 'td', 'strong', 'em', 'br', 'mark', 'sup', 'sub', 'div', 'span'],
@@ -122,23 +123,13 @@
         const fillChild = (html, child) => DT.fillName(html, P.fullName(child)).split('[imię]').join(escapeHtml(child.imie || '[imię]'))
             .replace(/\[(?:osoba|adres|miejscowość|poradnia|numer|telefon)\]/g, m => '<mark>' + m + '</mark>');
 
-        function downloadJson(obj, name) {
-            const blob = new Blob([JSON.stringify(obj)], { type: 'application/json' });
+        function downloadBlob(blob, name) {
             const a = document.createElement('a');
             a.href = URL.createObjectURL(blob);
             a.download = name;
             document.body.appendChild(a);
             a.click();
-            setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
-        }
-
-        function readFileJson(file) {
-            return new Promise((resolve, reject) => {
-                const r = new FileReader();
-                r.onload = () => { try { resolve(JSON.parse(r.result)); } catch (e) { reject(new Error('Plik jest uszkodzony albo to nie jest kopia Teczki.')); } };
-                r.onerror = () => reject(new Error('Nie udało się odczytać pliku.'));
-                r.readAsText(file);
-            });
+            setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 60000);
         }
 
         const Tag = ({ ai }) => ai
@@ -158,10 +149,9 @@
                 e.target.value = '';
                 if (!f) return;
                 try {
-                    const sealed = await readFileJson(f);
-                    if (!sealed || sealed.app !== 'edubox-podopieczni' || !sealed.ct) throw new Error('To nie jest kopia Teczki podopiecznych.');
-                    if ((await P.store.load()) && !window.confirm('Wczytanie kopii zastąpi dane zapisane teraz w tej przeglądarce. Kontynuować?')) return;
-                    await P.store.save(sealed, null);
+                    const { sealed, files } = await P.unpackBackup(f);
+                    if ((await P.store.load()) && !window.confirm('Wczytanie kopii zastąpi dane i oryginały dokumentów zapisane teraz w tej przeglądarce. Kontynuować?')) return;
+                    await P.store.replaceAll(sealed, files);
                     setErr('');
                     onImported();
                 } catch (x) { setErr(x.message); }
@@ -169,7 +159,7 @@
             return (
                 <div>
                     <button type="button" className="btn btn-soft w-full" onClick={() => ref.current && ref.current.click()}><i className="ph-bold ph-upload-simple"></i>{label || 'Wczytaj kopię zapasową'}</button>
-                    <input ref={ref} type="file" accept=".json,application/json" className="hidden" onChange={pick} />
+                    <input ref={ref} type="file" accept=".teczka,.json,application/json" className="hidden" onChange={pick} />
                     {err && <p className="text-sm text-red-300 mt-2">{err}</p>}
                 </div>
             );
@@ -366,7 +356,8 @@
         }
 
         function TabDokumenty({ child, set, onImport }) {
-            const setDoc = (id, patch) => set({ dokumenty: child.dokumenty.map(d => d.id === id ? Object.assign({}, d, patch) : d) });
+            const files = React.useContext(FilesContext);
+            const setDoc = (id, patch) => set(c => ({ dokumenty: c.dokumenty.map(d => d.id === id ? Object.assign({}, d, patch) : d) }));
             const setTerm = (id, patch) => set({ terminy: child.terminy.map(t => t.id === id ? Object.assign({}, t, patch) : t) });
             const dl = P.deadlines(child);
             const statusOf = (date) => { const x = dl.find(d => d.date === date); return x ? x.status : ''; };
@@ -390,13 +381,14 @@
                                         <Field label="Poradnia / wystawca"><input className="field" value={d.poradnia} onChange={e => setDoc(d.id, { poradnia: e.target.value })} /></Field>
                                         <Field label="Data wydania"><input type="date" className="field" value={d.wydany} onChange={e => setDoc(d.id, { wydany: e.target.value })} /></Field>
                                         <Field label="Ważne do"><input type="date" className="field" value={d.wazneDo} onChange={e => setDoc(d.id, { wazneDo: e.target.value })} /></Field>
-                                        <Field label="Gdzie leży skan"><input className="field" value={d.skan || ''} onChange={e => setDoc(d.id, { skan: e.target.value })} placeholder="np. Dokumenty/Przedszkole/2026" /></Field>
+                                        <Field label="Gdzie leży papier / skan"><input className="field" value={d.skan || ''} onChange={e => setDoc(d.id, { skan: e.target.value })} placeholder="np. Dokumenty/Przedszkole/2026" /></Field>
                                     </div>
                                     <div className="flex flex-wrap items-end gap-3 mt-3">
                                         <div className="flex-1 min-w-[200px]"><Field label="Uwagi"><input className="field" value={d.uwagi || ''} onChange={e => setDoc(d.id, { uwagi: e.target.value })} /></Field></div>
                                         {d.wazneDo && <span className={'text-xs font-black px-3 py-2 rounded-full ' + badge(statusOf(d.wazneDo))}>{statusOf(d.wazneDo) || 'ok'}</span>}
+                                        <OriginalFile doc={d} setDoc={(p) => setDoc(d.id, p)} />
                                         {d.tekst && <details className="w-full order-last text-xs"><summary className="cursor-pointer text-emerald-300 font-bold"><i className="ph-bold ph-file-text"></i> Treść wczytana z pliku{d.plik ? ` „${d.plik}”` : ''} ({d.tekst.length.toLocaleString('pl-PL')} znaków) – AI korzysta z niej bez danych osobowych</summary><textarea className="field font-mono text-xs mt-2" rows="8" value={d.tekst} onChange={e => setDoc(d.id, { tekst: e.target.value })} /></details>}
-                                        <button className="btn btn-danger" onClick={() => window.confirm('Usunąć ten dokument z Teczki?') && set({ dokumenty: child.dokumenty.filter(x => x.id !== d.id) })}><i className="ph-bold ph-trash"></i></button>
+                                        <button className="btn btn-danger" onClick={() => { if (!window.confirm(d.oryginal ? 'Usunąć ten dokument z Teczki razem z oryginałem pliku?' : 'Usunąć ten dokument z Teczki?')) return; set(c => ({ dokumenty: c.dokumenty.filter(x => x.id !== d.id) })); if (d.oryginal) files.drop([d.oryginal.id]); }}><i className="ph-bold ph-trash"></i></button>
                                     </div>
                                 </div>
                             ))}
@@ -424,38 +416,314 @@
             );
         }
 
-        function TabObserwacje({ child, set }) {
-            const [draft, patchDraft, clearDraft] = useDraft(child, set, 'obserwacja', { data: '', tekst: '' });
-            const tekst = draft.tekst, data = draft.data || today();
-            const setTekst = (t) => patchDraft({ tekst: t });
-            const setData = (d) => patchDraft({ data: d });
+        const KatSelect = ({ value, onChange, all }) => (
+            <select className="field" value={value} onChange={e => onChange(e.target.value)}>
+                <option value="">{all || 'bez kategorii'}</option>
+                {P.KATEGORIE.map(k => <option key={k.id} value={k.id}>{k.label}</option>)}
+            </select>
+        );
+        function KatChips({ value, onChange }) {
+            return (
+                <div>
+                    <span className="lbl">Kategoria</span>
+                    <div className="flex flex-wrap gap-2">
+                        {P.KATEGORIE.map(k => <button key={k.id} type="button" className="tab border border-slate-700" aria-pressed={value === k.id} onClick={() => onChange(value === k.id ? '' : k.id)}>{k.label}</button>)}
+                    </div>
+                    {value === 'rodzic' && <p className="text-xs text-amber-200 mt-2">Wpisy „Kontakt z rodzicem” zostają tylko na tym komputerze – nigdy nie idą do AI.</p>}
+                </div>
+            );
+        }
+
+        const TYP_ICON = { wpis: 'ph-note-pencil', cel: 'ph-target', dokument: 'ph-file-text', pismo: 'ph-magic-wand', termin: 'ph-check-circle' };
+        const PAGE = 60;
+        function TabDziennik({ child, set, openTab }) {
+            const [draft, patchDraft, clearDraft] = useDraft(child, set, 'obserwacja', { data: '', kat: '', tekst: '' });
+            const data = draft.data || today();
+            const [f, setF] = useState({ q: '', kat: '', typ: '', od: '', do: '' });
+            const [limit, setLimit] = useState(PAGE);
+            const [edit, setEdit] = useState(null); // { id, data, kat, tekst }
+            const patchF = (p) => { setF(x => Object.assign({}, x, p)); setLimit(PAGE); };
             const add = (e) => {
                 e.preventDefault();
-                if (!tekst.trim()) return;
-                set(c => ({ notatki: [{ id: P.uid(), data, tekst: tekst.trim() }, ...c.notatki] }));
+                if (!draft.tekst.trim()) return;
+                set(c => ({ notatki: [{ id: P.uid(), data, kat: draft.kat, tekst: draft.tekst.trim() }, ...c.notatki] }));
                 clearDraft();
             };
-            const sorted = child.notatki.slice().sort((a, b) => String(b.data).localeCompare(String(a.data)));
+            const saveEdit = () => {
+                if (!edit.tekst.trim()) return;
+                set(c => ({ notatki: c.notatki.map(n => n.id === edit.id ? Object.assign({}, n, { data: edit.data || n.data, kat: edit.kat, tekst: edit.tekst.trim() }) : n) }));
+                setEdit(null);
+            };
+            const events = P.timeline(child, f);
+            const filtered = Object.values(f).some(Boolean);
+            const month = (d) => d ? new Date(d + 'T12:00:00').toLocaleDateString('pl-PL', { month: 'long', year: 'numeric' }) : 'Bez daty';
+            const title = 'Dziennik – ' + P.fullName(child);
+            const journalHtml = () => '<h1>' + escapeHtml(title) + '</h1>'
+                + (filtered ? '<p>' + escapeHtml(['Wybrane wpisy', f.od && 'od ' + P.formatDatePl(f.od), f.do && 'do ' + P.formatDatePl(f.do), f.kat && P.katLabel(f.kat), f.q && '„' + f.q + '”'].filter(Boolean).join(', ')) + '</p>' : '')
+                + '<table><thead><tr><th>Data</th><th>Obszar</th><th>Wpis</th></tr></thead><tbody>'
+                + events.slice().reverse().map(e => '<tr><td>' + (P.formatDatePl(e.data) || '–') + '</td><td>' + escapeHtml(e.typ === 'wpis' ? e.tytul || '–' : P.katLabel(e.kat) || P.TYPY_ZDARZEN.find(t => t.id === e.typ).label) + '</td><td>'
+                    + escapeHtml(e.typ === 'wpis' ? e.tekst : [e.tytul, e.tekst].filter(Boolean).join(' – ')).replace(/\n/g, '<br>') + '</td></tr>').join('') + '</tbody></table>';
+            let prev = null;
             return (
                 <div className="space-y-5">
                     <form onSubmit={add} className="card p-4 space-y-3">
                         <div className="flex flex-wrap gap-3 items-end">
-                            <Field label="Data"><input type="date" className="field w-auto" value={data} onChange={e => setData(e.target.value)} /></Field>
-                            <p className="text-xs text-slate-500 flex-1 min-w-[200px]">Krótko i konkretnie: co dziecko zrobiło, w jakiej sytuacji, z jaką pomocą. Notatki są materiałem do arkusza obserwacji, IPET i oceny efektywności.</p>
+                            <Field label="Data"><input type="date" className="field w-auto" value={data} onChange={e => patchDraft({ data: e.target.value })} /></Field>
+                            <p className="text-xs text-slate-500 flex-1 min-w-[200px]">Krótko i konkretnie: co dziecko zrobiło, w jakiej sytuacji, z jaką pomocą. Wpisy są materiałem do arkusza obserwacji, IPET i oceny efektywności.</p>
                         </div>
-                        <Field label="Obserwacja" ai><textarea className="field" value={tekst} onChange={e => setTekst(e.target.value)} placeholder="np. Przy śniadaniu sama pokazała obrazek „pić”, bez podpowiedzi." /></Field>
-                        <button className="btn btn-main" disabled={!tekst.trim()}><i className="ph-bold ph-plus"></i>Zapisz obserwację</button>
+                        <KatChips value={draft.kat} onChange={kat => patchDraft({ kat })} />
+                        <Field label="Wpis" ai={draft.kat !== 'rodzic'} local={draft.kat === 'rodzic'}><textarea className="field" value={draft.tekst} onChange={e => patchDraft({ tekst: e.target.value })} placeholder="np. Przy śniadaniu sama pokazała obrazek „pić”, bez podpowiedzi." /></Field>
+                        <button className="btn btn-main" disabled={!draft.tekst.trim()}><i className="ph-bold ph-plus"></i>Zapisz wpis</button>
                     </form>
-                    {sorted.length === 0 && <p className="text-sm text-slate-500">Brak obserwacji.</p>}
+
+                    <div className="card p-4 space-y-3">
+                        <input className="field" type="search" value={f.q} onChange={e => patchF({ q: e.target.value })} placeholder="Szukaj w dzienniku, np. śniadanie obrazek" aria-label="Szukaj w dzienniku" />
+                        <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                            <Field label="Kategoria"><KatSelect value={f.kat} onChange={kat => patchF({ kat })} all="wszystkie" /></Field>
+                            <Field label="Co pokazać"><select className="field" value={f.typ} onChange={e => patchF({ typ: e.target.value })}><option value="">wszystko</option>{P.TYPY_ZDARZEN.map(t => <option key={t.id} value={t.id}>{t.label}</option>)}</select></Field>
+                            <Field label="Od"><input type="date" className="field" value={f.od} onChange={e => patchF({ od: e.target.value })} /></Field>
+                            <Field label="Do"><input type="date" className="field" value={f.do} onChange={e => patchF({ do: e.target.value })} /></Field>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-3">
+                            <span className="text-sm text-slate-400">Pozycji: <strong>{events.length}</strong></span>
+                            {filtered && <button type="button" className="btn btn-soft" onClick={() => patchF({ q: '', kat: '', typ: '', od: '', do: '' })}>Wyczyść filtry</button>}
+                            {events.length > 0 && <ExportBar getHtml={journalHtml} filename={fileSafe(title)} title={title} />}
+                        </div>
+                    </div>
+
+                    {events.length === 0 && <p className="text-sm text-slate-500">{filtered ? 'Nic nie pasuje do wyszukiwania.' : 'Dziennik jest pusty. Pierwszy wpis dodasz powyżej.'}</p>}
                     <ul className="space-y-2">
-                        {sorted.map(n => (
-                            <li key={n.id} className="card p-4 flex gap-3 items-start">
-                                <span className="text-xs font-black text-emerald-300 whitespace-nowrap mt-0.5">{P.formatDatePl(n.data)}</span>
-                                <p className="flex-1 text-sm text-slate-200 whitespace-pre-wrap">{n.tekst}</p>
-                                <button className="text-slate-500 hover:text-red-300" title="Usuń" onClick={() => window.confirm('Usunąć tę obserwację?') && set({ notatki: child.notatki.filter(x => x.id !== n.id) })}><i className="ph-bold ph-trash"></i></button>
-                            </li>
-                        ))}
+                        {events.slice(0, limit).map(e => {
+                            const m = month(e.data), head = m !== prev; prev = m;
+                            const n = e.typ === 'wpis' && child.notatki.find(x => x.id === e.id);
+                            return (
+                                <React.Fragment key={e.typ + e.id}>
+                                    {head && <li className="lbl pt-3">{m}</li>}
+                                    {edit && n && edit.id === e.id
+                                        ? <li className="card p-4 space-y-3">
+                                            <div className="grid sm:grid-cols-2 gap-3">
+                                                <Field label="Data"><input type="date" className="field" value={edit.data} onChange={x => setEdit(Object.assign({}, edit, { data: x.target.value }))} /></Field>
+                                                <Field label="Kategoria"><KatSelect value={edit.kat} onChange={kat => setEdit(Object.assign({}, edit, { kat }))} /></Field>
+                                            </div>
+                                            <textarea className="field" value={edit.tekst} onChange={x => setEdit(Object.assign({}, edit, { tekst: x.target.value }))} aria-label="Treść wpisu" />
+                                            <div className="flex gap-2"><button className="btn btn-main" onClick={saveEdit} disabled={!edit.tekst.trim()}>Zapisz zmiany</button><button className="btn btn-soft" onClick={() => setEdit(null)}>Anuluj</button></div>
+                                        </li>
+                                        : <li className="card p-4 flex gap-3 items-start">
+                                            <i className={'ph-bold mt-1 text-emerald-300 ' + TYP_ICON[e.typ]}></i>
+                                            <div className="flex-1 min-w-0">
+                                                <p className="text-xs font-black text-emerald-300">{P.formatDatePl(e.data)}{e.typ === 'wpis' && e.tytul ? <span className="text-slate-400"> · {e.tytul}</span> : null}</p>
+                                                {e.typ !== 'wpis' && <p className="text-sm font-bold break-words">{e.tytul}</p>}
+                                                {e.tekst && <p className="text-sm text-slate-200 whitespace-pre-wrap break-words">{e.tekst}</p>}
+                                            </div>
+                                            {n ? <>
+                                                <button className="text-slate-500 hover:text-emerald-300" title="Popraw" aria-label="Popraw wpis" onClick={() => setEdit({ id: n.id, data: n.data, kat: n.kat || '', tekst: n.tekst })}><i className="ph-bold ph-pencil-simple"></i></button>
+                                                <button className="text-slate-500 hover:text-red-300" title="Usuń" aria-label="Usuń wpis" onClick={() => window.confirm('Usunąć ten wpis?') && set(c => ({ notatki: c.notatki.filter(x => x.id !== n.id) }))}><i className="ph-bold ph-trash"></i></button>
+                                            </> : <button className="text-xs font-bold text-slate-400 hover:text-emerald-300" onClick={() => openTab({ cel: 'cele', dokument: 'dokumenty', termin: 'dokumenty', pismo: 'historia' }[e.typ])}>Otwórz</button>}
+                                        </li>}
+                                </React.Fragment>
+                            );
+                        })}
                     </ul>
+                    {events.length > limit && <button className="btn btn-soft" onClick={() => setLimit(limit + PAGE)}>Pokaż starsze ({events.length - limit})</button>}
+                </div>
+            );
+        }
+
+        // ---------- cele z IPET-u i postępy ----------
+        function GoalCard({ cel, setCel, remove }) {
+            const [o, setO] = useState({ data: '', poziom: '', tekst: '' });
+            const { pierwsza, ostatnia, zmiana } = P.goalProgress(cel);
+            const oceny = P.goalRatings(cel);
+            const add = () => {
+                if (o.poziom === '') return;
+                setCel(g => ({ oceny: [{ id: P.uid(), data: o.data || today(), poziom: Number(o.poziom), tekst: o.tekst.trim() }, ...(g.oceny || [])] }));
+                setO({ data: '', poziom: '', tekst: '' });
+            };
+            return (
+                <li className="card p-4 space-y-3">
+                    <textarea className="field" style={{ minHeight: 48 }} value={cel.tekst} onChange={e => setCel({ tekst: e.target.value })} aria-label="Treść celu" />
+                    <div className="flex flex-wrap items-end gap-3">
+                        <div className="min-w-[180px]"><Field label="Obszar"><KatSelect value={cel.kat || ''} onChange={kat => setCel({ kat })} /></Field></div>
+                        <div className="min-w-[140px]"><Field label="Stan"><select className="field" value={cel.status} onChange={e => setCel({ status: e.target.value })}>{P.STATUSY_CELU.map(s => <option key={s.id} value={s.id}>{s.label}</option>)}</select></Field></div>
+                        <span className="flex-1"></span>
+                        <button className="btn btn-danger" onClick={remove} aria-label="Usuń cel"><i className="ph-bold ph-trash"></i></button>
+                    </div>
+                    {ostatnia
+                        ? <div>
+                            <div className="flex gap-1" role="img" aria-label={'Ostatnia ocena: ' + P.POZIOMY[ostatnia.poziom]}>{P.POZIOMY.map((p, i) => <span key={p} className={'h-2 flex-1 rounded-full ' + (i <= ostatnia.poziom ? 'bg-emerald-400' : 'bg-slate-700')}></span>)}</div>
+                            <p className="text-sm mt-2"><strong>{P.POZIOMY[ostatnia.poziom]}</strong> <span className="text-slate-400">({P.formatDatePl(ostatnia.data)}{oceny.length > 1 ? `, na początku: ${P.POZIOMY[pierwsza.poziom]}, ${zmiana > 0 ? 'postęp' : zmiana < 0 ? 'regres' : 'bez zmian'}` : ''})</span></p>
+                        </div>
+                        : <p className="text-sm text-slate-500">Jeszcze bez oceny.</p>}
+                    <div className="grid sm:grid-cols-[auto_auto_1fr_auto] gap-2 items-end">
+                        <Field label="Data oceny"><input type="date" className="field" value={o.data || today()} onChange={e => setO(Object.assign({}, o, { data: e.target.value }))} /></Field>
+                        <Field label="Jak dziś?"><select className="field" value={o.poziom} onChange={e => setO(Object.assign({}, o, { poziom: e.target.value }))}><option value="">— wybierz —</option>{P.POZIOMY.map((p, i) => <option key={p} value={i}>{p}</option>)}</select></Field>
+                        <Field label="Uwaga (opcjonalnie)"><input className="field" value={o.tekst} onChange={e => setO(Object.assign({}, o, { tekst: e.target.value }))} /></Field>
+                        <button className="btn btn-main" onClick={add} disabled={o.poziom === ''}>Oceń</button>
+                    </div>
+                    {oceny.length > 0 && <details className="text-sm"><summary className="cursor-pointer text-slate-400 font-bold">Wszystkie oceny ({oceny.length})</summary>
+                        <ul className="mt-2 space-y-1">{oceny.slice().reverse().map(x => <li key={x.id} className="flex gap-3"><span className="text-emerald-300 font-bold whitespace-nowrap">{P.formatDatePl(x.data)}</span><span className="flex-1">{P.POZIOMY[x.poziom]}{x.tekst ? ' – ' + x.tekst : ''}</span><button className="text-slate-500 hover:text-red-300" aria-label="Usuń ocenę" onClick={() => window.confirm('Usunąć tę ocenę?') && setCel(g => ({ oceny: g.oceny.filter(y => y.id !== x.id) }))}><i className="ph-bold ph-x"></i></button></li>)}</ul>
+                    </details>}
+                </li>
+            );
+        }
+        function TabCele({ child, set }) {
+            const [draft, patchDraft, clearDraft] = useDraft(child, set, 'cele', { tekst: '', kat: '' });
+            const nowe = P.parseGoals(draft.tekst);
+            const add = (e) => {
+                e.preventDefault();
+                if (!nowe.length) return;
+                set(c => ({ cele: [...c.cele, ...nowe.map(tekst => ({ id: P.uid(), tekst, kat: draft.kat, status: 'aktywny', utworzono: today(), oceny: [] }))] }));
+                clearDraft();
+            };
+            const setCel = (id) => (p) => set(c => ({ cele: c.cele.map(g => g.id === id ? Object.assign({}, g, typeof p === 'function' ? p(g) : p) : g) }));
+            return (
+                <div className="space-y-5">
+                    <form onSubmit={add} className="card p-4 space-y-3">
+                        <Field label="Nowe cele – każdy w osobnej linii" ai><textarea className="field" value={draft.tekst} onChange={e => patchDraft({ tekst: e.target.value })} placeholder={'Możesz wkleić listę celów z IPET-u, np.\nWskazuje obrazek, gdy chce pić\nSamodzielnie myje ręce'} /></Field>
+                        <div className="flex flex-wrap items-end gap-3">
+                            <div className="min-w-[200px]"><Field label="Obszar"><KatSelect value={draft.kat} onChange={kat => patchDraft({ kat })} /></Field></div>
+                            <button className="btn btn-main" disabled={!nowe.length}><i className="ph-bold ph-plus"></i>{nowe.length > 1 ? `Dodaj cele (${nowe.length})` : 'Dodaj cel'}</button>
+                        </div>
+                    </form>
+                    {child.cele.length === 0 && <p className="text-sm text-slate-500">Brak celów. Dodaj cele z IPET-u, a potem co jakiś czas oceniaj je jednym kliknięciem – z tego powstaje ocena efektywności.</p>}
+                    <ul className="space-y-3">{child.cele.slice().sort((a, b) => (a.status === 'aktywny' ? 0 : 1) - (b.status === 'aktywny' ? 0 : 1)).map(g => <GoalCard key={g.id} cel={g} setCel={setCel(g.id)} remove={() => window.confirm('Usunąć ten cel razem z ocenami?') && set(c => ({ cele: c.cele.filter(x => x.id !== g.id) }))} />)}</ul>
+                </div>
+            );
+        }
+
+        // ---------- jeden wpis dla całej grupy ----------
+        function GroupEntry({ vault, update, close }) {
+            const d = Object.assign({ data: '', kat: '', tekst: '', bez: [], dopiski: {} }, vault.szkicGrupy);
+            const patch = (p) => update(v => Object.assign({}, v, { szkicGrupy: Object.assign({}, d, v.szkicGrupy, p) }));
+            const kids = vault.children.slice().sort((a, b) => (a.nazwisko + a.imie).localeCompare(b.nazwisko + b.imie, 'pl'));
+            const on = kids.filter(c => !d.bez.includes(c.id));
+            const count = on.filter(c => d.tekst.trim() || String(d.dopiski[c.id] || '').trim()).length;
+            const save = () => {
+                update(v => Object.assign({}, P.addGroupEntry(v, { data: d.data || today(), kat: d.kat, tekst: d.tekst, dopiski: d.dopiski, dzieci: on.map(c => c.id) }), { szkicGrupy: null }));
+                close(count);
+            };
+            return (
+                <div className="card p-6 space-y-4">
+                    <div className="flex justify-between items-center gap-3"><h2 className="text-xl font-black">Wpis dla grupy</h2><button className="btn btn-soft" onClick={() => close(0)}><i className="ph-bold ph-x"></i>Zamknij</button></div>
+                    <Field label="Data"><input type="date" className="field w-auto" value={d.data || today()} onChange={e => patch({ data: e.target.value })} /></Field>
+                    <KatChips value={d.kat} onChange={kat => patch({ kat })} />
+                    <Field label="Wspólny tekst (trafi do każdego zaznaczonego dziecka)"><textarea className="field" value={d.tekst} onChange={e => patch({ tekst: e.target.value })} placeholder="np. Zajęcia z chustą animacyjną, praca w kole." /></Field>
+                    <p className="text-xs text-amber-200">Nie wpisuj tu imion dzieci – ten sam tekst znajdzie się w teczce każdego z nich.</p>
+                    <div>
+                        <span className="lbl">Dzieci i dopiski tylko dla nich</span>
+                        <ul className="space-y-2">{kids.map(c => {
+                            const jest = !d.bez.includes(c.id);
+                            return <li key={c.id} className="flex flex-wrap items-center gap-3">
+                                <label className="flex items-center gap-2 w-48 text-sm font-bold"><input type="checkbox" checked={jest} onChange={() => patch({ bez: jest ? [...d.bez, c.id] : d.bez.filter(x => x !== c.id) })} />{P.fullName(c) || 'Bez imienia'}</label>
+                                <input className="field flex-1 min-w-[200px]" disabled={!jest} value={d.dopiski[c.id] || ''} onChange={e => patch({ dopiski: Object.assign({}, d.dopiski, { [c.id]: e.target.value }) })} placeholder="dopisek (opcjonalnie)" aria-label={'Dopisek: ' + P.fullName(c)} />
+                            </li>;
+                        })}</ul>
+                    </div>
+                    <button className="btn btn-main" onClick={save} disabled={!count}><i className="ph-bold ph-floppy-disk"></i>Zapisz wpis {count ? `(dzieci: ${count})` : ''}</button>
+                </div>
+            );
+        }
+
+        // ---------- oryginały dokumentów ----------
+        const FilesContext = React.createContext(null);
+        const mb = (n) => (n / 1048576).toLocaleString('pl-PL', { maximumFractionDigits: 1 }) + ' MB';
+        const extOf = (name) => (String(name || '').split('.').pop() || '').toLowerCase();
+        // Podgląd wewnątrz Teczki: nic nie zapisuje się odszyfrowane na dysku. PDF rysuje pdf.js, Word – mammoth.
+        function FileViewer({ meta, close }) {
+            const files = React.useContext(FilesContext);
+            const boxRef = useRef(null);
+            const [msg, setMsg] = useState('Odszyfrowuję…');
+            useEffect(() => {
+                let dead = false, url = '';
+                const show = (el) => { if (!dead && boxRef.current) boxRef.current.appendChild(el); };
+                (async () => {
+                    try {
+                        const blob = await files.get(meta);
+                        const ext = extOf(meta.nazwa);
+                        if (dead) return;
+                        if (/^image\/(jpeg|png|webp|bmp|gif)$/.test(meta.typ) || ['jpg', 'jpeg', 'png', 'webp', 'bmp'].includes(ext)) {
+                            url = URL.createObjectURL(blob);
+                            const img = new Image();
+                            img.alt = meta.nazwa; img.src = url; img.style.cssText = 'max-width:100%;margin:0 auto;display:block';
+                            show(img); setMsg('');
+                        } else if (ext === 'pdf') {
+                            await loadScript(LIBS.pdf);
+                            window.pdfjsLib.GlobalWorkerOptions.workerSrc = LIBS.pdfWorker;
+                            const pdf = await window.pdfjsLib.getDocument({ data: new Uint8Array(await blob.arrayBuffer()) }).promise;
+                            for (let i = 1; i <= pdf.numPages && !dead; i++) {
+                                setMsg(`Strona ${i} z ${pdf.numPages}…`);
+                                const page = await pdf.getPage(i);
+                                const vp = page.getViewport({ scale: 1.6 });
+                                const c = document.createElement('canvas');
+                                c.width = vp.width; c.height = vp.height; c.style.cssText = 'width:100%;max-width:900px;margin:0 auto 12px;display:block;background:#fff';
+                                await page.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise;
+                                show(c);
+                            }
+                            pdf.destroy();
+                            if (!dead) setMsg('');
+                        } else if (ext === 'docx') {
+                            await loadScript(LIBS.mammoth);
+                            const r = await window.mammoth.convertToHtml({ arrayBuffer: await blob.arrayBuffer() });
+                            const div = document.createElement('div');
+                            div.className = 'doc-paper'; div.innerHTML = sanitize(r.value);
+                            show(div); if (!dead) setMsg('Podgląd uproszczony (bez obrazków i układu). Wierny wygląd: „Pobierz” i otwórz w Wordzie.');
+                        } else if (ext === 'txt') {
+                            const pre = document.createElement('pre');
+                            pre.textContent = await blob.text(); pre.className = 'whitespace-pre-wrap text-sm';
+                            show(pre); setMsg('');
+                        } else setMsg('Tego rodzaju pliku nie da się pokazać tutaj – pobierz go i otwórz w odpowiednim programie.');
+                    } catch (e) { if (!dead) setMsg(e.message || 'Nie udało się otworzyć pliku.'); }
+                })();
+                const esc = (e) => { if (e.key === 'Escape') close(); };
+                window.addEventListener('keydown', esc);
+                return () => { dead = true; if (url) URL.revokeObjectURL(url); window.removeEventListener('keydown', esc); };
+            }, []);
+            const download = async () => {
+                if (!window.confirm('Plik zapisze się w Pobranych BEZ szyfrowania – każdy przy tym komputerze go otworzy. Usuń go, gdy nie będzie potrzebny. Pobrać?')) return;
+                try { downloadBlob(await files.get(meta), meta.nazwa); } catch (e) { setMsg(e.message); }
+            };
+            return (
+                <div className="fixed inset-0 z-50 bg-slate-950/95 flex flex-col" role="dialog" aria-modal="true" aria-label={meta.nazwa}>
+                    <div className="flex flex-wrap items-center gap-3 p-4 border-b border-slate-800">
+                        <strong className="flex-1 min-w-0 truncate">{meta.nazwa} <span className="text-slate-500 font-normal">({mb(meta.rozmiar)})</span></strong>
+                        <button className="btn btn-soft" onClick={download}><i className="ph-bold ph-download-simple"></i>Pobierz</button>
+                        <button className="btn btn-main" autoFocus onClick={close}><i className="ph-bold ph-x"></i>Zamknij</button>
+                    </div>
+                    {msg && <p className="px-4 pt-3 text-sm text-amber-200">{msg}</p>}
+                    <div ref={boxRef} className="flex-1 overflow-auto p-4"></div>
+                </div>
+            );
+        }
+        function OriginalFile({ doc, setDoc }) {
+            const files = React.useContext(FilesContext);
+            const ref = useRef(null);
+            const [open, setOpen] = useState(false);
+            const [busy, setBusy] = useState(false);
+            const [err, setErr] = useState('');
+            const pick = async (e) => {
+                const f = e.target.files && e.target.files[0];
+                e.target.value = '';
+                if (!f) return;
+                setErr(''); setBusy(true);
+                try { setDoc({ oryginal: await files.put(f), plik: doc.plik || f.name }); } catch (x) { setErr(x.message); }
+                setBusy(false);
+            };
+            const remove = () => {
+                if (!window.confirm('Usunąć oryginał pliku z Teczki? Dane dokumentu i odczytany tekst zostaną.')) return;
+                const id = doc.oryginal.id;
+                setDoc({ oryginal: null });
+                files.drop([id]);
+            };
+            return (
+                <div className="flex flex-wrap items-center gap-2 w-full">
+                    {doc.oryginal ? <>
+                        <button className="btn btn-soft" onClick={() => setOpen(true)}><i className="ph-bold ph-eye"></i>Otwórz oryginał</button>
+                        <span className="text-xs text-slate-400 break-all">{doc.oryginal.nazwa} · {mb(doc.oryginal.rozmiar)} · zaszyfrowany</span>
+                        <button className="text-xs font-bold text-slate-500 hover:text-red-300" onClick={remove}>Usuń oryginał</button>
+                    </> : <button className="btn btn-soft" disabled={busy} onClick={() => ref.current.click()}><i className="ph-bold ph-paperclip"></i>{busy ? 'Szyfruję…' : 'Dołącz oryginał'}</button>}
+                    <input ref={ref} type="file" className="hidden" onChange={pick} />
+                    {err && <span className="text-sm text-red-300">{err}</span>}
+                    {open && <FileViewer meta={doc.oryginal} close={() => setOpen(false)} />}
                 </div>
             );
         }
@@ -463,10 +731,10 @@
         function TabGeneruj({ child, ctx, set, settings }) {
             const defaultModule = child.programy.includes('wwrd') && !child.programy.includes('ks') ? 'wwrd' : 'dokumenty';
             const [d, patch, clearDraft] = useDraft(child, set, 'generuj', {
-                module: defaultModule, docType: defaultModule === 'wwrd' ? 'ipww' : 'ipet', length: 'epic', withNotes: true, withDocs: true,
+                module: defaultModule, docType: defaultModule === 'wwrd' ? 'ipww' : 'ipet', length: 'epic', withNotes: true, withGoals: true, withDocs: true,
                 extra: '', cel: '', headers: '', html: '', meta: null, zapisId: '', zapisany: false
             });
-            const { module, docType, length, withNotes, withDocs, extra, cel, headers } = d;
+            const { module, docType, length, withNotes, withGoals, withDocs, extra, cel, headers } = d;
             const setField = (k) => (v) => patch({ [k]: v });
             const setLength = setField('length'), setWithNotes = setField('withNotes'), setWithDocs = setField('withDocs');
             const setExtra = setField('extra'), setCel = setField('cel'), setHeaders = setField('headers'), setDocType = setField('docType');
@@ -480,7 +748,7 @@
 
             // Nagłówki z druku placówki też wpisuje człowiek i trafiają też do instrukcji systemowej – muszą być bez danych.
             const cleanHeaders = P.scrub(headers, ctx);
-            const input = Object.assign(P.aiInput(ctx, { module, docType, withNotes, withDocs, extra, cel, oddzial: settings.oddzial }), { customHeaders: cleanHeaders });
+            const input = Object.assign(P.aiInput(ctx, { module, docType, withNotes, withGoals, withDocs, extra, cel, oddzial: settings.oddzial }), { customHeaders: cleanHeaders });
             const userPrompt = AD.buildUserPrompt(input);
 
             const run = async () => {
@@ -532,7 +800,8 @@
                     <details className="text-sm"><summary className="cursor-pointer text-slate-400 font-bold">Własny wzór placówki (nagłówki z druku przedszkola)</summary>
                         <textarea className="field mt-2" value={headers} onChange={e => setHeaders(e.target.value)} placeholder={'Każdy nagłówek w osobnej linii, np.\nInformacje o dziecku\nCele\nFormy pomocy'} />
                     </details>
-                    <label className="flex items-center gap-2 text-sm text-slate-300"><input type="checkbox" checked={withNotes} onChange={e => setWithNotes(e.target.checked)} />Dołącz obserwacje ({child.notatki.length}) jako materiał źródłowy</label>
+                    <label className="flex items-center gap-2 text-sm text-slate-300"><input type="checkbox" checked={withNotes} onChange={e => setWithNotes(e.target.checked)} />Dołącz wpisy z dziennika jako materiał źródłowy ({Math.min(20, child.notatki.filter(P.forAi).length)} najnowszych, bez „Kontaktu z rodzicem”)</label>
+                    <label className="flex items-center gap-2 text-sm text-slate-300"><input type="checkbox" checked={withGoals} disabled={!child.cele.length} onChange={e => patch({ withGoals: e.target.checked })} />Dołącz cele i oceny postępów ({child.cele.length})</label>
                     <label className="flex items-center gap-2 text-sm text-slate-300"><input type="checkbox" checked={withDocs} disabled={!docsWithText} onChange={e => setWithDocs(e.target.checked)} />Dołącz treść wczytanych dokumentów ({docsWithText}) – bez danych osobowych</label>
                     <PromptPreview text={userPrompt} />
                     <button className="btn btn-main" onClick={run} disabled={streaming}>{streaming ? <><i className="ph-bold ph-circle-notch animate-spin"></i>Piszę…</> : <><i className="ph-bold ph-magic-wand"></i>Napisz dokument</>}</button>
@@ -638,7 +907,8 @@
         const TABS = [
             { id: 'dane', label: 'Dane i opis', icon: 'ph-identification-card' },
             { id: 'dokumenty', label: 'Dokumenty i terminy', icon: 'ph-folder-open' },
-            { id: 'obserwacje', label: 'Obserwacje', icon: 'ph-note-pencil' },
+            { id: 'dziennik', label: 'Dziennik', icon: 'ph-note-pencil' },
+            { id: 'cele', label: 'Cele', icon: 'ph-target' },
             { id: 'generuj', label: 'Napisz dokument', icon: 'ph-magic-wand' },
             { id: 'porada', label: 'Zapytaj AI', icon: 'ph-lightbulb' },
             { id: 'historia', label: 'Historia', icon: 'ph-clock-counter-clockwise' }
@@ -656,13 +926,14 @@
                         <button className="btn btn-danger" onClick={remove}><i className="ph-bold ph-trash"></i>Usuń dziecko</button>
                     </div>
                     {dl.length > 0 && <div className="flex flex-wrap gap-2">{dl.map((d, i) => <span key={i} className={'text-xs font-bold px-3 py-1.5 rounded-full ' + (d.status === 'po terminie' ? 'bg-red-500/20 text-red-300' : 'bg-amber-500/20 text-amber-200')}>{d.label}: {P.formatDatePl(d.date)} ({d.days < 0 ? Math.abs(d.days) + ' dni po terminie' : 'za ' + d.days + ' dni'})</span>)}</div>}
-                    <div className="flex gap-1 overflow-x-auto pb-1">
+                    <div className="flex flex-wrap gap-1">
                         {TABS.map(t => <button key={t.id} className="tab" aria-pressed={tab === t.id} onClick={() => setTab(t.id)}><i className={'ph-bold ' + t.icon}></i> {t.label}</button>)}
                     </div>
                     <div className="card p-5 sm:p-6">
                         {tab === 'dane' && <TabDane child={child} set={set} settings={settings} />}
                         {tab === 'dokumenty' && <TabDokumenty child={child} set={set} onImport={onImport} />}
-                        {tab === 'obserwacje' && <TabObserwacje child={child} set={set} />}
+                        {tab === 'dziennik' && <TabDziennik child={child} set={set} openTab={setTab} />}
+                        {tab === 'cele' && <TabCele child={child} set={set} />}
                         {/* Te dwie zostają zamontowane: AI może pisać dalej, gdy zaglądasz do innej zakładki. */}
                         <div className={tab === 'generuj' ? '' : 'hidden'}><TabGeneruj child={child} ctx={ctx} set={set} settings={settings} /></div>
                         <div className={tab === 'porada' ? '' : 'hidden'}><TabPorada child={child} ctx={ctx} set={set} /></div>
@@ -852,6 +1123,10 @@
             const [aiBusy, setAiBusy] = useState(false);
             const [aiErr, setAiErr] = useState('');
             const [modes, setModes] = useState({});
+            const files = React.useContext(FilesContext);
+            const originalRef = useRef(null);
+            const [keep, setKeep] = useState(true);
+            const [saving, setSaving] = useState(false);
 
             const existing = vault.children.find(c => c.id === target) || null;
             useEffect(() => { importDirty = step === 'review'; }, [step]);
@@ -863,6 +1138,7 @@
                 e.target.value = '';
                 if (!f) return;
                 setErr(''); setStep('reading'); setProgress('Otwieram plik…');
+                originalRef.current = f;
                 try {
                     const r = await readDocument(f, setProgress);
                     const clean = String(r.text || '').replace(/\u0000/g, '').trim();
@@ -877,7 +1153,7 @@
                         setTarget(match ? match.id : 'new');
                     }
                     setStep('review');
-                } catch (x) { setErr(x.message); setStep('pick'); }
+                } catch (x) { setErr(x.message + ' Możesz też dodać dokument ręcznie (Dokumenty i terminy → Dodaj) i użyć „Dołącz oryginał”.'); setStep('pick'); }
             };
 
             // Dziecko „robocze” do anonimizacji: imię i dane z formularza + to, co już jest w karcie (zdrobnienia, grupa, dokumenty).
@@ -914,10 +1190,17 @@
                 finally { setAiBusy(false); }
             };
 
-            const save = () => {
+            const save = async () => {
+                if (saving) return;
                 if (!idf.imie.trim() && !existing) return setErr('Wpisz imię dziecka.');
+                let oryginal = null;
+                if (keep) {
+                    setErr(''); setSaving(true);
+                    try { oryginal = await files.put(originalRef.current); }
+                    catch (x) { setSaving(false); return setErr(x.message + ' Możesz odznaczyć „Zachowaj oryginał” i zapisać sam tekst.'); }
+                }
                 const now = new Date().toISOString();
-                const doc = { id: P.uid(), rodzaj: idf.rodzaj, numer: idf.numer, wydany: idf.wydany, wazneDo: idf.wazneDo, poradnia: idf.poradnia, skan: fileInfo.name, plik: fileInfo.name, tekst: text, uwagi: idf.okres ? 'Okres: ' + idf.okres : '', wczytano: now };
+                const doc = { id: P.uid(), rodzaj: idf.rodzaj, numer: idf.numer, wydany: idf.wydany, wazneDo: idf.wazneDo, poradnia: idf.poradnia, skan: '', plik: fileInfo.name, oryginal, tekst: text, uwagi: idf.okres ? 'Okres: ' + idf.okres : '', wczytano: now };
                 const base = existing || P.newChild();
                 const next = Object.assign({}, base, {
                     imie: base.imie || idf.imie.trim(),
@@ -1017,16 +1300,20 @@
                         <textarea className="field font-mono text-xs" rows="14" value={text} onChange={e => setText(e.target.value)} />
                     </details>
 
+                    <label className="card p-6 flex items-start gap-3 text-sm text-slate-300"><input type="checkbox" className="mt-1" checked={keep} onChange={e => setKeep(e.target.checked)} /><span><strong>Zachowaj oryginał pliku w Teczce</strong> ({mb(originalRef.current ? originalRef.current.size : 0)}) – zaszyfrowany, z pełnymi danymi, do otwarcia w każdej chwili. Nigdy nie idzie do AI.</span></label>
+
                     {err && <p className="text-sm text-red-300 font-bold">{err}</p>}
                     <div className="flex flex-wrap gap-2">
-                        <button className="btn btn-main" onClick={save}><i className="ph-bold ph-floppy-disk"></i>{existing ? 'Zapisz w karcie: ' + P.fullName(existing) : 'Utwórz kartę dziecka'}</button>
+                        <button className="btn btn-main" onClick={save} disabled={saving}><i className="ph-bold ph-floppy-disk"></i>{existing ? 'Zapisz w karcie: ' + P.fullName(existing) : 'Utwórz kartę dziecka'}</button>
                         <button className="btn btn-soft" onClick={onCancel}>Anuluj</button>
                     </div>
                 </div>
             );
         }
 
-        function Dashboard({ vault, openChild, onImport }) {
+        function Dashboard({ vault, update, openChild, onImport }) {
+            const [group, setGroup] = useState(false);
+            const [done, setDone] = useState(0);
             const al = P.alerts(vault.children);
             return (
                 <div className="space-y-5 min-w-0">
@@ -1037,6 +1324,12 @@
                             <button className="btn btn-main" onClick={onImport}><i className="ph-bold ph-file-arrow-up"></i>Dodaj z dokumentu</button>
                         </div>
                     )}
+                    {vault.children.length > 1 && (group
+                        ? <GroupEntry vault={vault} update={update} close={(n) => { setGroup(false); setDone(n); }} />
+                        : <div className="card p-6 flex flex-wrap items-center gap-3">
+                            <div className="flex-1 min-w-[220px]"><h2 className="text-xl font-black">Dziennik grupy</h2><p className="text-sm text-slate-400">{done ? `Zapisano wpis u dzieci: ${done}.` : vault.szkicGrupy ? 'Masz niedokończony wpis dla grupy.' : 'Jeden wpis dla wielu dzieci naraz, z dopiskiem dla każdego.'}</p></div>
+                            <button className="btn btn-main" onClick={() => { setDone(0); setGroup(true); }}><i className="ph-bold ph-users-three"></i>{vault.szkicGrupy ? 'Dokończ wpis' : 'Wpis dla grupy'}</button>
+                        </div>)}
                     <div className="card p-6">
                         <h2 className="text-xl font-black mb-3"><i className="ph-bold ph-bell-ringing text-amber-300"></i> Do zrobienia</h2>
                         {al.length === 0 ? <p className="text-sm text-slate-400">Nic pilnego. Tu pojawią się dokumenty, którym kończy się ważność, i terminy z najbliższych {P.SOON_DAYS} dni.</p> : (
@@ -1114,7 +1407,7 @@
                         <Field label="Zawsze ukrywaj przed AI" local><textarea className="field" value={vault.settings.ukryj} onChange={e => update(v => Object.assign({}, v, { settings: Object.assign({}, v.settings, { ukryj: e.target.value }) }))} placeholder={'Każde w osobnej linii, np.\nNowicka\nPrzedszkole Słoneczko'} /></Field>
                         <p className="text-xs text-slate-500 mt-2">Nazwiska koleżanek z pracy, rodziców, specjalistów, nazwa przedszkola. Imiona i nazwiska wszystkich dzieci z Teczki są ukrywane same.</p>
                     </div>
-                    <p className="text-sm text-slate-400">Ostatnia kopia zapasowa: <strong>{Number.isFinite(last) ? new Date(last).toLocaleDateString('pl-PL') : 'jeszcze nie było'}</strong></p>
+                    <p className="text-sm text-slate-400">Ostatnia kopia zapasowa: <strong>{Number.isFinite(last) ? new Date(last).toLocaleDateString('pl-PL') : 'jeszcze nie było'}</strong>. Oryginały dokumentów: <strong>{P.fileIds(vault.children).length}</strong> ({mb(vault.children.flatMap(c => c.dokumenty).reduce((a, d) => a + ((d.oryginal && d.oryginal.rozmiar) || 0), 0))}) – są w każdej kopii.</p>
                     <div className="space-y-3">
                         <span className="lbl">Hasła do tej Teczki</span>
                         <p className="text-sm text-slate-400">Każde hasło otwiera te same dane. Dobrze mieć dwa: codzienne i zapasowe u drugiej osoby.</p>
@@ -1217,6 +1510,7 @@
                 sessionRef.current = session;
                 setSessionView(session);
                 if (migrated) setTimeout(() => writeNow(data), 0);
+                if (releaseTab) P.store.cleanFiles(P.fileIds(data.children)).catch(() => {}); // tylko gdy na pewno jesteśmy jedyną kartą
                 vaultRef.current = data;
                 setVault(data);
                 setStage('open');
@@ -1278,14 +1572,31 @@
                 if (!window.confirm(`Usunąć ${P.fullName(c) || 'to dziecko'} z Teczki razem z dokumentami, obserwacjami i historią?`)) return;
                 update(v => Object.assign({}, v, { children: v.children.filter(x => x.id !== c.id) }));
                 setSelId(null);
+                files.drop(P.fileIds([c]));
             };
             const openChild = (id, t) => { if (!mayLeaveImport()) return; setImportFor(null); setSelId(id); setTab(t || 'dane'); setShowSettings(false); };
             const backup = async () => {
                 const mark = (v) => Object.assign({}, v, { settings: Object.assign({}, v.settings, { ostatniaKopia: new Date().toISOString() }) });
                 try {
-                    downloadJson(await P.seal(mark(vaultRef.current), sessionRef.current), `teczka-podopiecznych-${today()}.json`);
+                    const ids = P.fileIds(vaultRef.current.children);
+                    const pliki = await P.store.getFiles(ids);
+                    if (pliki.length < ids.length && !window.confirm(`Brakuje oryginałów: ${ids.length - pliki.length}. Kopia będzie bez nich. Pobrać mimo to?`)) return;
+                    downloadBlob(P.packBackup(await P.seal(mark(vaultRef.current), sessionRef.current), pliki), `teczka-podopiecznych-${today()}.teczka`);
                     update(mark);
                 } catch (e) { window.alert('Nie udało się zrobić kopii: ' + e.message); }
+            };
+            // Oryginały dokumentów. Usuwamy je dopiero, gdy sejf bez nich naprawdę się zapisał.
+            const files = {
+                put: async (file) => {
+                    if (!file) throw new Error('Nie ma pliku do zapisania.');
+                    if (file.size > P.MAX_FILE) throw new Error(`Plik jest za duży (${mb(file.size)}). Najwyżej ${mb(P.MAX_FILE)}.`);
+                    const id = P.uid();
+                    try { await P.store.putFile(await P.sealFile(file, sessionRef.current, id)); }
+                    catch (e) { throw new Error('Nie udało się zapisać oryginału: ' + (e && e.name === 'QuotaExceededError' ? 'brak miejsca na dysku.' : (e && e.message) || e)); }
+                    return { id, nazwa: file.name || 'plik', typ: file.type || '', rozmiar: file.size };
+                },
+                get: async (meta) => P.openFile(await P.store.getFile(meta.id), sessionRef.current, meta.typ),
+                drop: async (ids) => { if (ids.length && await writeNow(vaultRef.current)) await P.store.deleteFiles(ids).catch(() => {}); }
             };
             const lockByHand = () => {
                 if (aiInProgress && !window.confirm('AI jeszcze pisze. Zablokować teraz i stracić ten tekst?')) return;
@@ -1317,7 +1628,7 @@
                 .sort((a, b) => (a.nazwisko + a.imie).localeCompare(b.nazwisko + b.imie, 'pl'));
 
             return (
-                <HideContext.Provider value={hideWord}><div>
+                <FilesContext.Provider value={files}><HideContext.Provider value={hideWord}><div>
                     <header className="border-b border-slate-800 bg-slate-950/95 sticky top-0 z-20 backdrop-blur">
                         <div className="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
                             <button className="font-black text-lg tracking-tight text-left" onClick={() => { if (!mayLeaveImport()) return; setSelId(null); setShowSettings(false); setImportFor(null); }}><img src="/podopieczni-icon-192.png" alt="" className="inline-block w-8 h-8 mr-2 align-middle" />Teczka <span className="text-emerald-300">podopiecznych</span></button>
@@ -1356,9 +1667,9 @@
                         {importFor ? <ImportDoc key={importFor} vault={vault} update={update} presetChildId={importFor === 'new' ? null : importFor} onCancel={() => setImportFor(null)} onDone={(id) => { setImportFor(null); setSelId(id); setTab('dane'); }} />
                             : showSettings ? <Settings vault={vault} update={update} session={sessionView} setSession={setSession} wipe={wipe} close={() => setShowSettings(false)} />
                             : child ? <ChildView key={child.id} child={child} ctx={P.withContext(child, vault)} set={setChild(child.id)} remove={removeChild(child)} tab={tab} setTab={setTab} settings={vault.settings} onImport={() => setImportFor(child.id)} />
-                            : <Dashboard vault={vault} openChild={openChild} onImport={() => setImportFor('new')} />}
+                            : <Dashboard vault={vault} update={update} openChild={openChild} onImport={() => setImportFor('new')} />}
                     </main>
-                </div></HideContext.Provider>
+                </div></HideContext.Provider></FilesContext.Provider>
             );
         }
 

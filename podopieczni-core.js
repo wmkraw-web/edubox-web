@@ -167,7 +167,7 @@
     return {
       id: uid(), imie: '', nazwisko: '', zdrobnienie: '', plec: '', dataUr: '', grupa: '',
       programy: [], orzeczenie: '', rozpoznanie: '', mocneStrony: '', trudnosci: '', zalecenia: '',
-      dokumenty: [], terminy: [], notatki: [], wygenerowane: [], szkice: {},
+      dokumenty: [], terminy: [], notatki: [], cele: [], wygenerowane: [], szkice: {},
       utworzono: nowIso(), zmieniono: nowIso()
     };
   }
@@ -179,7 +179,7 @@
     out.children = (Array.isArray(out.children) ? out.children : []).map(c => {
       const base = newChild();
       const m = Object.assign(base, c || {});
-      ['programy', 'dokumenty', 'terminy', 'notatki', 'wygenerowane'].forEach(k => { if (!Array.isArray(m[k])) m[k] = []; });
+      ['programy', 'dokumenty', 'terminy', 'notatki', 'cele', 'wygenerowane'].forEach(k => { if (!Array.isArray(m[k])) m[k] = []; });
       if (!m.szkice || typeof m.szkice !== 'object') m.szkice = {};
       return m;
     });
@@ -194,27 +194,28 @@
   // jest wersja, od której zaczęliśmy – druga karta przeglądarki nie może po cichu skasować cudzych wpisów.
   const DB_NAME = 'eduboxPodopieczni';
   const DB_STORE = 'sejf';
+  const DB_FILES = 'pliki';
   function openDb() {
     return new Promise((resolve, reject) => {
       if (!root.indexedDB) return reject(new Error('Ta przeglądarka nie pozwala zapisywać danych (tryb prywatny?). Użyj zwykłego okna Chrome lub Edge.'));
-      const r = root.indexedDB.open(DB_NAME, 1);
-      r.onupgradeneeded = () => { r.result.createObjectStore(DB_STORE); };
+      const r = root.indexedDB.open(DB_NAME, 2);
+      r.onupgradeneeded = () => { [DB_STORE, DB_FILES].forEach(n => { if (!r.result.objectStoreNames.contains(n)) r.result.createObjectStore(n); }); };
       r.onsuccess = () => { r.result.onversionchange = () => r.result.close(); resolve(r.result); };
       r.onerror = () => reject(r.error || new Error('Nie udało się otworzyć pamięci przeglądarki.'));
       r.onblocked = () => reject(new Error('Pamięć przeglądarki jest zajęta – zamknij inne karty z Teczką.'));
     });
   }
   // fn(store, done) działa w JEDNEJ transakcji; wynik oddajemy dopiero po jej zatwierdzeniu na dysku.
-  async function inDb(mode, fn) {
+  async function inDb(mode, fn, names) {
     const db = await openDb();
     try {
       return await new Promise((resolve, reject) => {
-        const tx = db.transaction(DB_STORE, mode);
+        const tx = db.transaction(names || DB_STORE, mode);
         let result, failure;
         tx.oncomplete = () => resolve(result);
         tx.onerror = () => reject(failure || tx.error);
         tx.onabort = () => reject(failure || tx.error || new Error('Zapis przerwany.'));
-        fn(tx.objectStore(DB_STORE), (v) => { result = v; }, (e) => { failure = e; tx.abort(); });
+        fn(tx.objectStore(names ? names[0] : DB_STORE), (v) => { result = v; }, (e) => { failure = e; tx.abort(); }, tx);
       });
     } finally { db.close(); }
   }
@@ -254,11 +255,168 @@
         };
       });
     },
+    // Wczytanie kopii: sejf i wszystkie pliki podmieniane razem albo wcale.
+    replaceAll(sealed, files) {
+      if (!isSealed(sealed)) return Promise.reject(new Error('Odmowa zapisu niezaszyfrowanych danych.'));
+      return inDb('readwrite', (st, done, fail, tx) => {
+        const g = st.get('vault');
+        g.onsuccess = () => {
+          const rev = ((g.result && g.result.rev) || 0) + 1;
+          st.put(Object.assign({}, sealed, { rev }), 'vault');
+          const fs = tx.objectStore(DB_FILES);
+          fs.clear();
+          files.forEach(f => fs.put(f, f.id));
+          done(rev);
+        };
+      }, [DB_STORE, DB_FILES]);
+    },
+    putFile(rec) {
+      if (!rec || !rec.id || !rec.iv || !(rec.ct instanceof Blob)) return Promise.reject(new Error('Odmowa zapisu niezaszyfrowanego pliku.'));
+      return inDb('readwrite', (st) => { st.put(rec, rec.id); }, [DB_FILES]);
+    },
+    getFile(id) {
+      return inDb('readonly', (st, done) => { const g = st.get(id); g.onsuccess = () => done(g.result || null); }, [DB_FILES]);
+    },
+    async getFiles(ids) {
+      const out = [];
+      for (const id of ids) { const r = await store.getFile(id); if (r) out.push(r); }
+      return out;
+    },
+    deleteFiles(ids) {
+      return inDb('readwrite', (st) => { ids.forEach(id => st.delete(id)); }, [DB_FILES]);
+    },
+    // Sprząta pliki, do których nie prowadzi już żaden dokument (np. karta zamknięta w trakcie dodawania).
+    cleanFiles(validIds) {
+      const keep = new Set(validIds);
+      return inDb('readwrite', (st, done) => {
+        const k = st.getAllKeys();
+        k.onsuccess = () => { const old = k.result.filter(id => !keep.has(id)); old.forEach(id => st.delete(id)); done(old.length); };
+      }, [DB_FILES]);
+    },
     async clear() {
-      await inDb('readwrite', (st) => { st.clear(); });
+      await inDb('readwrite', (st, done, fail, tx) => { st.clear(); tx.objectStore(DB_FILES).clear(); }, [DB_STORE, DB_FILES]);
       root.localStorage.removeItem(VAULT_KEY);
     }
   };
+
+  // ---------- dziennik: kategorie, cele z IPET-u, oś czasu (etap 2, 29.12.2026) ----------
+  // `ai: false` = wpisy tej kategorii NIE idą do AI (rozmowy z rodzicami to często sprawy rodziny, nie dziecka).
+  const KATEGORIE = [
+    { id: 'komunikacja', label: 'Komunikacja' },
+    { id: 'emocje', label: 'Emocje i zachowanie' },
+    { id: 'relacje', label: 'Zabawa i relacje' },
+    { id: 'samodzielnosc', label: 'Samodzielność' },
+    { id: 'motoryka', label: 'Motoryka i zmysły' },
+    { id: 'poznawcze', label: 'Poznawanie i nauka' },
+    { id: 'jedzenie_sen', label: 'Jedzenie i sen' },
+    { id: 'rodzic', label: 'Kontakt z rodzicem', ai: false },
+    { id: 'inne', label: 'Inne' }
+  ];
+  const katLabel = (id) => (KATEGORIE.find(k => k.id === id) || {}).label || '';
+  const POZIOMY = ['jeszcze nie', 'z pełną pomocą', 'z częściową pomocą', 'z podpowiedzią', 'samodzielnie'];
+  const STATUSY_CELU = [{ id: 'aktywny', label: 'w trakcie' }, { id: 'osiagniety', label: 'osiągnięty' }, { id: 'odlozony', label: 'odłożony' }];
+
+  // Oceny celu od najstarszej; przy tej samej dacie decyduje kolejność dodania (nowsze są na początku tablicy).
+  const goalRatings = (cel) => ((cel && cel.oceny) || []).slice().reverse().sort((a, b) => String(a.data).localeCompare(String(b.data)));
+  function goalProgress(cel) {
+    const o = goalRatings(cel);
+    if (!o.length) return { pierwsza: null, ostatnia: null, zmiana: 0 };
+    return { pierwsza: o[0], ostatnia: o[o.length - 1], zmiana: o[o.length - 1].poziom - o[0].poziom };
+  }
+  // Wklejone cele: każda linia = jeden cel, bez numeracji i punktorów.
+  const parseGoals = (text) => String(text || '').split('\n').map(l => l.replace(/^\s*(?:\d+[.)]|[-–•*])\s*/, '').trim()).filter(l => l.length >= 3);
+
+  const TYPY_ZDARZEN = [{ id: 'wpis', label: 'Wpisy' }, { id: 'cel', label: 'Oceny celów' }, { id: 'dokument', label: 'Dokumenty' }, { id: 'pismo', label: 'Napisane w Teczce' }, { id: 'termin', label: 'Zrobione terminy' }];
+  const plain = (s) => String(s || '').toLocaleLowerCase('pl').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ł/g, 'l');
+  function timeline(child, filter) {
+    const c = child || {}, f = filter || {};
+    const out = [];
+    (c.notatki || []).forEach(n => out.push({ id: n.id, typ: 'wpis', data: n.data, kat: n.kat || '', tytul: katLabel(n.kat), tekst: n.tekst || '' }));
+    (c.cele || []).forEach(g => (g.oceny || []).forEach(o => out.push({ id: o.id, typ: 'cel', data: o.data, kat: g.kat || '', tytul: `Cel: ${g.tekst}`, tekst: [POZIOMY[o.poziom], o.tekst].filter(Boolean).join(' – ') })));
+    (c.dokumenty || []).forEach(d => out.push({ id: d.id, typ: 'dokument', data: d.wydany || String(d.wczytano || '').slice(0, 10), kat: '', tytul: (RODZAJE_DOKUMENTOW.find(r => r.id === d.rodzaj) || {}).label || 'Dokument', tekst: [d.numer && 'nr ' + d.numer, d.poradnia, d.uwagi].filter(Boolean).join(' · ') }));
+    (c.wygenerowane || []).forEach(w => out.push({ id: w.id, typ: 'pismo', data: w.data, kat: '', tytul: w.label || 'Dokument', tekst: '' }));
+    (c.terminy || []).filter(t => t.zrobione).forEach(t => out.push({ id: t.id, typ: 'termin', data: t.data, kat: '', tytul: t.co || 'Termin', tekst: '' }));
+    const words = plain(f.q).split(/\s+/).filter(Boolean);
+    return out
+      .filter(e => (!f.typ || e.typ === f.typ) && (!f.kat || e.kat === f.kat) && (!f.od || (e.data && e.data >= f.od)) && (!f.do || (e.data && e.data <= f.do)))
+      .filter(e => { if (!words.length) return true; const t = plain([e.tytul, e.tekst, formatDatePl(e.data)].join(' ')); return words.every(w => t.includes(w)); })
+      .map((e, i) => [e, i]).sort((a, b) => String(b[0].data || '').localeCompare(String(a[0].data || '')) || a[1] - b[1]).map(x => x[0]);
+  }
+
+  // Jeden wpis dla wielu dzieci: wspólny tekst + opcjonalny dopisek tylko dla danego dziecka.
+  function addGroupEntry(vault, g) {
+    const now = nowIso();
+    const wspolny = String(g.tekst || '').trim();
+    return Object.assign({}, vault, {
+      children: vault.children.map(c => {
+        if (!g.dzieci.includes(c.id)) return c;
+        const tekst = [wspolny, String((g.dopiski || {})[c.id] || '').trim()].filter(Boolean).join('\n');
+        if (!tekst) return c;
+        return Object.assign({}, c, { notatki: [{ id: uid(), data: g.data, kat: g.kat || '', tekst }, ...c.notatki], zmieniono: now });
+      })
+    });
+  }
+
+  // Cele i postępy jako materiał dla AI – po anonimizacji.
+  function goalsText(child) {
+    return ((child && child.cele) || []).filter(g => String(g.tekst || '').trim() && g.status !== 'odlozony').map(g => {
+      const st = (STATUSY_CELU.find(s => s.id === g.status) || STATUSY_CELU[0]).label;
+      const o = goalRatings(g).slice(-6).map(x => `  · ${formatDatePl(x.data)}: ${POZIOMY[x.poziom]}${x.tekst ? ' – ' + scrub(x.tekst, child) : ''}`);
+      return [`- ${scrub(g.tekst, child)} (${[katLabel(g.kat), st].filter(Boolean).join(', ')})`, ...o].join('\n');
+    }).join('\n');
+  }
+
+  // ---------- oryginały dokumentów (etap 2) ----------
+  // Plik (PDF, skan, Word) szyfrujemy tym samym kluczem danych co sejf i trzymamy osobno (magazyn „pliki”), żeby każdy
+  // zapis notatki nie przepisywał setek MB. Nazwa i typ pliku są tylko w zaszyfrowanej karcie dziecka
+  // (`dokument.oryginal`). Id pliku jest uwierzytelnione razem z treścią. Oryginały NIGDY nie idą do AI.
+  const MAX_FILE = 30 * 1024 * 1024;
+  async function sealFile(blob, session, id) {
+    const iv = randomBytes(12);
+    const ct = await subtle().encrypt({ name: 'AES-GCM', iv, additionalData: new TextEncoder().encode(id) }, session.dataKey, await blob.arrayBuffer());
+    return { id, iv: toB64(iv), ct: new Blob([ct]) };
+  }
+  async function openFile(rec, session, type) {
+    if (!rec) throw new Error('Tego pliku nie ma w tej przeglądarce. Wczytaj kopię zapasową, w której był.');
+    try {
+      const plainBytes = await subtle().decrypt({ name: 'AES-GCM', iv: fromB64(rec.iv), additionalData: new TextEncoder().encode(rec.id) }, session.dataKey, await rec.ct.arrayBuffer());
+      return new Blob([plainBytes], { type: type || 'application/octet-stream' });
+    } catch (e) { throw new Error('Plik jest uszkodzony – nie da się go odszyfrować.'); }
+  }
+  const fileIds = (children) => (children || []).flatMap(c => (c.dokumenty || []).map(d => d && d.oryginal && d.oryginal.id).filter(Boolean));
+
+  // Kopia zapasowa z plikami: znacznik + długość nagłówka + nagłówek (zaszyfrowany sejf i spis) + zaszyfrowane pliki.
+  // Nie JSON, bo setki MB w jednym napisie wywracają przeglądarkę. Stare kopie .json nadal się wczytują.
+  const MAGIC = 'EDUTECZKA1\n';
+  function packBackup(sealed, files) {
+    const head = new TextEncoder().encode(JSON.stringify({ sejf: sealed, pliki: files.map(f => ({ id: f.id, iv: f.iv, rozmiar: f.ct.size })) }));
+    const len = new DataView(new ArrayBuffer(4));
+    len.setUint32(0, head.length, true);
+    return new Blob([MAGIC, len.buffer, head, ...files.map(f => f.ct)], { type: 'application/octet-stream' });
+  }
+  async function unpackBackup(file) {
+    const start = MAGIC.length + 4;
+    const first = new Uint8Array(await file.slice(0, start).arrayBuffer());
+    const bad = () => new Error('To nie jest kopia Teczki podopiecznych albo plik jest uszkodzony.');
+    if (new TextDecoder().decode(first.slice(0, MAGIC.length)) !== MAGIC) {
+      let j;
+      try { j = JSON.parse(await file.text()); } catch (e) { throw bad(); }
+      if (!isSealed(j)) throw bad();
+      return { sealed: j, files: [] };
+    }
+    const n = new DataView(first.buffer).getUint32(MAGIC.length, true);
+    let head;
+    try { head = JSON.parse(await file.slice(start, start + n).text()); } catch (e) { throw bad(); }
+    if (!isSealed(head.sejf) || !Array.isArray(head.pliki)) throw bad();
+    let pos = start + n;
+    if (file.size !== pos + head.pliki.reduce((a, f) => a + f.rozmiar, 0)) throw new Error('Kopia jest niepełna (plik urwany przy zapisie lub kopiowaniu). Użyj innej kopii.');
+    const files = [];
+    for (const f of head.pliki) {
+      files.push({ id: f.id, iv: f.iv, ct: new Blob([await file.slice(pos, pos + f.rozmiar).arrayBuffer()]) });
+      pos += f.rozmiar;
+    }
+    return { sealed: head.sejf, files };
+  }
 
   // ---------- przypomnienie o kopii zapasowej ----------
   const BACKUP_DAYS = 7;
@@ -550,12 +708,13 @@
   }
 
   // Notatki z obserwacji (najnowsze najpierw), już bez imion – materiał źródłowy dla dokumentu.
+  const forAi = (n) => (KATEGORIE.find(k => k.id === n.kat) || {}).ai !== false;
   function notesText(child, limit) {
     return (child.notatki || [])
-      .slice()
+      .filter(forAi)
       .sort((a, b) => String(b.data).localeCompare(String(a.data)))
       .slice(0, limit || 20)
-      .map(n => `- ${formatDatePl(n.data) || 'bez daty'}: ${scrub(n.tekst, child)}`)
+      .map(n => `- ${formatDatePl(n.data) || 'bez daty'}${n.kat ? ` (${katLabel(n.kat)})` : ''}: ${scrub(n.tekst, child)}`)
       .join('\n');
   }
 
@@ -570,7 +729,8 @@
     const files = [
       programy.length ? `OBJĘTE FORMY WSPARCIA: ${programy.join('; ')}` : '',
       c.zalecenia ? `ZALECENIA Z ORZECZENIA / OPINII (przepisane przez nauczyciela):\n${scrub(c.zalecenia, c)}` : '',
-      o.withNotes !== false && (c.notatki || []).length ? `NOTATKI Z OBSERWACJI:\n${notesText(c, o.notesLimit)}` : '',
+      o.withNotes !== false && (c.notatki || []).some(forAi) ? `NOTATKI Z OBSERWACJI:\n${notesText(c, o.notesLimit)}` : '',
+      o.withGoals !== false && goalsText(c) ? `CELE I POSTĘPY (oceny nauczyciela: ${POZIOMY.join(' → ')}):\n${goalsText(c)}` : '',
       o.withDocs !== false && (c.dokumenty || []).some(d => d && d.tekst) ? `TREŚĆ DOKUMENTÓW DZIECKA (orzeczenia, opinie, programy – bez danych osobowych):\n${docsText(c, o.docsLimit)}` : '',
       o.extra ? `DODATKOWE INFORMACJE OD NAUCZYCIELA:\n${scrub(o.extra, c)}` : ''
     ].filter(Boolean).join('\n\n');
@@ -826,7 +986,9 @@
     toB64, fromB64, createSession, addPassword, changePassword, removePassword, slotLabel, seal, open,
     emptyVault, newChild, migrate, fullName, uid,
     parseDate, ageYears, daysUntil, deadlines, alerts, formatDatePl,
-    nameVariants, withContext, scrub, notesText, store, backupStatus, BACKUP_DAYS, aiInput, adviceText, leaks,
+    nameVariants, withContext, scrub, notesText, store, backupStatus, BACKUP_DAYS,
+    KATEGORIE, POZIOMY, STATUSY_CELU, TYPY_ZDARZEN, katLabel, goalRatings, goalProgress, parseGoals, timeline, addGroupEntry, goalsText, forAi,
+    MAX_FILE, sealFile, openFile, fileIds, packBackup, unpackBackup, aiInput, adviceText, leaks,
     findDate, peselValid, birthFromPesel, detectDocType, detectOrzeczenie, extractIdentity, stripPersonalLines,
     anonymizeDocText, cardExtractionPrompts, parseCardJson, mergeField, docsText
   };
