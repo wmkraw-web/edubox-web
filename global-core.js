@@ -154,6 +154,7 @@ const installLegacyTrialBridge = () => {
 
             if (trialKey && Number.isFinite(count)) {
                 const safeCount = Math.max(0, Math.floor(count));
+                if (safeCount > readTrialCount(trialKey)) noteCharge(trialKey); // zwrot przy nieudanym zapytaniu
                 const stored = trialKey === TEXT_TRIAL_KEY ? { date: localDate(), count: safeCount } : { count: safeCount };
                 nativeSetItem.call(this, trialKey, JSON.stringify(stored));
             }
@@ -344,6 +345,72 @@ const sanitizeHtml = (rawHtml) => DOMPurify.sanitize(String(rawHtml ?? ''), {
     ALLOWED_ATTR: ['class']
 });
 
+const loadToCanvas = (src, maxPx = 0, tlo = '') => new Promise((resolve, reject) => {
+    const img = new Image();
+    if (/^https?:/.test(src)) img.crossOrigin = 'anonymous';
+    img.onload = () => {
+        const skala = maxPx ? Math.min(1, maxPx / Math.max(img.naturalWidth, img.naturalHeight)) : 1;
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.max(1, Math.round(img.naturalWidth * skala));
+        canvas.height = Math.max(1, Math.round(img.naturalHeight * skala));
+        const ctx = canvas.getContext('2d');
+        if (tlo) { ctx.fillStyle = tlo; ctx.fillRect(0, 0, canvas.width, canvas.height); }
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        resolve(canvas);
+    };
+    img.onerror = () => reject(new Error('Nie udało się wczytać obrazka.'));
+    img.src = src;
+});
+
+// Telefon: ramka „Jak to działa” zwinięta do dwóch linijek (style .eb-zwin w edubox-ui.css), dotknięcie rozwija.
+// Szukamy po treści, bo narzędzia mają tę ramkę w kilku wersjach klas. Raz rozwinięta zostaje rozwinięta.
+if (typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(max-width: 640px)').matches) {
+    const zwin = () => document.querySelectorAll('#root strong, #root b').forEach((el) => {
+        if (el.dataset.ebZwin || !/^\s*(ℹ️\s*)?Jak to działa/.test(el.textContent || '')) return;
+        el.dataset.ebZwin = '1';
+        const tekst = el.parentElement;
+        const ramka = tekst && tekst.parentElement;
+        if (!ramka || (tekst.textContent || '').length < 140) return;
+        // ramka z samym opisem (i ewentualnie ikoną) – większych paneli nie ruszamy
+        const box = ramka.textContent.length - tekst.textContent.length < 12 ? ramka : tekst;
+        tekst.classList.add('eb-zwin');
+        box.classList.add('eb-zwin-ramka');
+        box.addEventListener('click', (e) => {
+            if (e.target.closest('a')) return;
+            tekst.classList.remove('eb-zwin');
+            box.classList.remove('eb-zwin-ramka');
+        }, { once: true });
+    });
+    let plan = 0;
+    const uruchom = () => {
+        const root = document.getElementById('root');
+        if (!root) return;
+        new MutationObserver(() => { if (!plan) plan = setTimeout(() => { plan = 0; zwin(); }, 250); }).observe(root, { childList: true, subtree: true });
+        zwin();
+    };
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', uruchom); else uruchom();
+}
+
+// Bezpiecznik białego ekranu: gdy błąd wywróci Reacta (np. niepełna odpowiedź AI), #root zostaje pusty.
+// Zamiast pustej strony pokazujemy, co zrobić – błąd i tak trafia do raportu.
+if (typeof window !== 'undefined') {
+    window.addEventListener('error', () => setTimeout(() => {
+        const root = document.getElementById('root');
+        if (!root || root.childElementCount > 0 || document.getElementById('edubox-awaria')) return;
+        const box = document.createElement('div');
+        box.id = 'edubox-awaria';
+        box.setAttribute('role', 'alert');
+        box.style.cssText = 'max-width:520px;margin:96px auto;padding:28px;border-radius:20px;background:#0f172a;color:#e2e8f0;border:1px solid #334155;font:16px/1.6 system-ui,sans-serif;text-align:center';
+        box.innerHTML = '<div style="font-size:34px">🔧</div><p style="font-weight:800;font-size:20px;color:#fff;margin:6px 0">Coś się zacięło</p><p style="margin:0 0 18px">To nie Twoja wina. Odśwież stronę i spróbuj jeszcze raz – błąd zapisał się już u nas do naprawy.</p>';
+        const btn = document.createElement('button');
+        btn.textContent = 'Odśwież stronę';
+        btn.style.cssText = 'background:#2563eb;color:#fff;border:0;border-radius:12px;padding:12px 22px;font-weight:800;font-size:16px;cursor:pointer';
+        btn.onclick = () => window.location.reload();
+        box.appendChild(btn);
+        root.parentNode.insertBefore(box, root);
+    }, 400));
+}
+
 // 2. GŁÓWNY OBIEKT EDUBOX CORE
 export const EduBoxCore = {
     TEXT_TRIAL_LIMIT,
@@ -509,6 +576,36 @@ export const EduBoxCore = {
             const data = await res.json().catch(() => ({}));
             throw new Error(data.error || 'Nie udało się zapisać. Spróbuj ponownie za chwilę.');
         }
+    },
+
+    // Zapis obrazka na dysk. Zwykły link z atrybutem download nie działa dla obrazków z fal.media (inna domena) –
+    // przeglądarka zamiast zapisać plik otwierała obrazek w miejsce narzędzia. fetch() blokuje CSP, stąd <img> + canvas.
+    downloadImage: async (src, fileName) => {
+        const zapisz = (href) => {
+            const a = document.createElement('a');
+            a.href = href; a.download = fileName;
+            document.body.appendChild(a); a.click(); a.remove();
+        };
+        if (/^(data|blob):/.test(src)) { zapisz(src); return true; }
+        try {
+            const canvas = await loadToCanvas(src);
+            const blob = await new Promise((ok) => canvas.toBlob(ok, 'image/png'));
+            const url = URL.createObjectURL(blob);
+            zapisz(url);
+            setTimeout(() => URL.revokeObjectURL(url), 30000);
+            return true;
+        } catch (e) {
+            window.open(src, '_blank', 'noopener'); // awaryjnie: nowa karta, narzędzie zostaje otwarte
+            return false;
+        }
+    },
+
+    // Zdjęcie z dysku → zmniejszony JPEG (data:). Zapytanie do serwera może mieć ok. 4,5 MB, a zdjęcie z telefonu
+    // po zakodowaniu bywa większe – serwer odrzucał je bez jasnego powodu.
+    shrinkImage: async (file, maxPx = 1600) => {
+        const url = URL.createObjectURL(file);
+        try { return (await loadToCanvas(url, maxPx, '#ffffff')).toDataURL('image/jpeg', 0.88); }
+        finally { URL.revokeObjectURL(url); }
     },
 
     // Giełda Wzorów - ZAPIS

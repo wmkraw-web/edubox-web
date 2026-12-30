@@ -345,14 +345,14 @@
             const handleRefImageUpload = (e) => {
                 const file = e.target.files && e.target.files[0];
                 if (!file) return;
-                if (file.size > 4 * 1024 * 1024) {
-                    showMessage('Plik jest za duży (max 4MB). Wybierz mniejsze zdjęcie.', 'error');
+                if (file.size > 25 * 1024 * 1024) {
+                    showMessage('Plik jest za duży (max 25 MB). Wybierz mniejsze zdjęcie.', 'error');
                     e.target.value = '';
                     return;
                 }
-                const reader = new FileReader();
-                reader.onload = (ev) => { setRefImage(ev.target.result); setRefImageName(file.name); };
-                reader.readAsDataURL(file);
+                window.EduBoxCore.shrinkImage(file)
+                    .then((dane) => { setRefImage(dane); setRefImageName(file.name); })
+                    .catch(() => showMessage('Nie udało się wczytać tego zdjęcia. Zapisz je jako JPG lub PNG i spróbuj ponownie.', 'error'));
                 e.target.value = '';
             };
 
@@ -549,6 +549,10 @@ WYMÓG JSON:
                     );
                     
                     parsedJson.items = itemsWithImages;
+                    // Serwer grafik nie odpowiedział ani razu: nie liczymy darmowej grafiki i nie piszemy „Gotowe do druku”.
+                    if (!parsedJson.headerImgUrl && itemsWithImages.every(i => i.imgUrl === IMG_PLACEHOLDER)) {
+                        throw new Error('Malarz AI teraz nie odpowiada. Spróbuj ponownie za chwilę – darmowa próba nie przepadła.');
+                    }
 
                     if (!imgIsPro) {
                         const today = new Date().toISOString().split('T')[0];

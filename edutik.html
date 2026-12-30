@@ -144,7 +144,6 @@
     <style>:root { --eb-accent: #06b6d4; --eb-accent-soft: rgba(6,182,212,0.14); --eb-accent-text: #0b1020; }</style>
 </head>
 <body class="custom-scrollbar">
-    <script>window.EDUBOX_IMAGE_APP = true;</script>
 
     
     <div id="wspolne-menu-kontener" class="print-hidden"></div>
@@ -357,7 +356,9 @@
             const generateContent = () => {
                 if (!topic.trim()) { showToast('Wpisz najpierw temat!', 'error'); return; }
                 
-                window.EduBoxCore.executeImageLimitCheck(isPremium, 
+                // Wierszyk to tekst, więc korzysta z dziennej puli tekstów (5 dziennie). Ilustracja jest dodatkiem: z PRO zawsze,
+                // za darmo – dopóki została grafika na start. Wcześniej darmowa osoba mogła napisać tylko JEDEN wierszyk w ogóle.
+                window.EduBoxCore.executeWithLimitCheck(isPremium, 
                     async (newCount) => {
                         setUsages(newCount);
                         setIsGenerating(true);
@@ -384,6 +385,14 @@ ZASADY KRYTYCZNE (Musisz się ich trzymać w 100%):
 
                             const textData = await fetchRhymeText(usrPrompt, sysPrompt);
 
+                            // Tekst pokazujemy od razu – nieudany obrazek nie może zabrać gotowej rymowanki.
+                            setGeneratedData({ title: textData.title, content: textData.content, image: null });
+                            setTimeout(() => resultRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 200);
+                            const maPro = isPremium || ['active', 'PRO'].includes(localStorage.getItem('eduboxProStatus'));
+                            if (!maPro && window.EduBoxCore.getImageUsageCount() >= 1) {
+                                setBotMessage("Rymowanka gotowa! Darmowa ilustracja na start jest już wykorzystana, więc tym razem sam tekst – kolejne obrazki maluję z kodem PRO.");
+                                return;
+                            }
                             setGenerationStep('image');
                             setBotMessage("Rymowanka gotowa! Teraz maluję do niej przepiękną, kolorową ilustrację...");
                             
@@ -398,16 +407,20 @@ ZASADY KRYTYCZNE (Musisz się ich trzymać w 100%):
                                 height: 1024
                             };
 
-                            const imgData = await secureApiImageCall(payload);
+                            let imgData;
+                            try { imgData = await secureApiImageCall(payload); }
+                            catch (e) {
+                                setBotMessage("Rymowanka gotowa! Tylko ilustracja tym razem się nie udała – tekst możesz od razu wydrukować.");
+                                return;
+                            }
                             const base64Image = imgData.predictions?.[0]?.bytesBase64Encoded || imgData.artifacts?.[0]?.base64 || imgData.image || imgData.imageUrl || imgData.image_url || imgData.url; 
                             
                             let finalImage = null;
                             if (base64Image) finalImage = base64Image.startsWith('http') || base64Image.startsWith('data:image') ? base64Image : `data:image/png;base64,${base64Image}`;
 
                             setGeneratedData({ title: textData.title, content: textData.content, image: finalImage });
+                            if (finalImage) window.EduBoxCore.executeImageLimitCheck(isPremium, () => {}, () => {}, () => {}); // liczona po udanym obrazku
                             setBotMessage("Tadaam! Masz przed sobą rymowankę z piękną grafiką. Możesz ją opublikować na Giełdzie lub wydrukować!");
-
-                            setTimeout(() => resultRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 200);
 
                         } catch (error) {
                             console.error("Szczegóły błędu:", error); 
@@ -495,10 +508,10 @@ ZASADY KRYTYCZNE (Musisz się ich trzymać w 100%):
                                     <>
                                         <div className="flex justify-between text-sm mb-1 mt-3">
                                             <span className="text-slate-400">Wygenerowano:</span>
-                                            <span className="font-bold text-white">{usages} / 2</span>
+                                            <span className="font-bold text-white">{Math.min(5, usages)} / 5</span>
                                         </div>
                                         <div className="w-full bg-slate-800 h-2 rounded-full overflow-hidden mb-4">
-                                            <div className="bg-cyan-500 h-full" style={{width: `${(usages/2)*100}%`}}></div>
+                                            <div className="bg-cyan-500 h-full" style={{width: `${Math.min(5, usages)*20}%`}}></div>
                                         </div>
                                         
                                         <div className="space-y-2">
@@ -684,8 +697,8 @@ ZASADY KRYTYCZNE (Musisz się ich trzymać w 100%):
                                         </div>
                                     </div>
                                 ) : (
-                                    <div className="w-full max-w-[210mm] print:max-w-full relative fade-in">
-                                        <div className="flex justify-end gap-3 mb-6 print-hidden bg-slate-900/50 p-2 rounded-2xl border border-slate-800 backdrop-blur-md sticky top-24 z-20">
+                                    <div ref={resultRef} className="w-full max-w-[210mm] print:max-w-full relative fade-in scroll-mt-24">
+                                        <div className="flex justify-end gap-3 mb-6 print-hidden bg-slate-900/50 p-2 rounded-2xl border border-slate-800 backdrop-blur-md">
                                             <button onClick={publishToGielda} disabled={isSavingToGielda} className="bg-purple-900/40 border border-purple-500/40 text-purple-300 hover:bg-purple-800 hover:text-white px-5 py-2.5 rounded-xl font-bold flex items-center gap-2 transition-all text-sm disabled:opacity-50">
                                                 <i className="ph-bold ph-globe text-lg"></i> Na Giełdę
                                             </button>

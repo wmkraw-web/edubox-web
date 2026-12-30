@@ -269,7 +269,7 @@
             useEffect(() => {
                 if (coreReady && window.EduBoxCore) {
                     window.EduBoxCore.init((loadedUser) => setUser(loadedUser));
-                    setUsageCount(window.EduBoxCore.getUsageCount());
+                    setUsageCount(window.EduBoxCore.getImageUsageCount());
                     const status = localStorage.getItem('eduboxProStatus');
                     if(status === 'PRO' || status === 'active') setIsPremium(true);
                 }
@@ -342,14 +342,14 @@
             const handleRefImageUpload = (e) => {
                 const file = e.target.files && e.target.files[0];
                 if (!file) return;
-                if (file.size > 4 * 1024 * 1024) {
-                    setError('Plik jest za duży (max 4MB). Wybierz mniejsze zdjęcie.');
+                if (file.size > 25 * 1024 * 1024) {
+                    setError('Plik jest za duży (max 25 MB). Wybierz mniejsze zdjęcie.');
                     e.target.value = '';
                     return;
                 }
-                const reader = new FileReader();
-                reader.onload = (ev) => { setRefImage(ev.target.result); setRefImageName(file.name); };
-                reader.readAsDataURL(file);
+                window.EduBoxCore.shrinkImage(file)
+                    .then((dane) => { setRefImage(dane); setRefImageName(file.name); })
+                    .catch(() => setError('Nie udało się wczytać tego zdjęcia. Zapisz je jako JPG lub PNG i spróbuj ponownie.'));
                 e.target.value = '';
             };
 
@@ -571,13 +571,7 @@
                 const sourceImage = await ensureHiResImage();
 
                 if (textLayers.length === 0) {
-                    const a = document.createElement('a');
-                    a.href = sourceImage;
-                    a.download = `EduPlakat_${new Date().getTime()}.png`;
-                    a.target = '_blank';
-                    document.body.appendChild(a);
-                    a.click();
-                    document.body.removeChild(a);
+                    await window.EduBoxCore.downloadImage(sourceImage, `EduPlakat_${new Date().getTime()}.png`);
                     return;
                 }
 
@@ -631,6 +625,11 @@
 
             const handlePrint = async () => {
                 if (generatedImage) {
+                    // Okno otwieramy OD RAZU po kliknięciu – po kilkunastu sekundach powiększania przeglądarka
+                    // uznałaby je za wyskakującą reklamę i zablokowała.
+                    const printWin = window.open('', '', 'width=800,height=800');
+                    if (!printWin) { showToast('Przeglądarka zablokowała okno wydruku. Pozwól na wyskakujące okna albo użyj „Pobierz”.'); return; }
+                    printWin.document.write('<p style="font:18px system-ui;padding:40px;text-align:center">Przygotowuję plakat do druku…</p>');
                     const sourceImage = await ensureHiResImage();
                     const windowContent = `
                         <!DOCTYPE html>
@@ -652,16 +651,22 @@
                         </body>
                         </html>
                     `;
-                    const printWin = window.open('', '', 'width=800,height=800');
                     printWin.document.open();
                     printWin.document.write(windowContent);
                     printWin.document.close();
 
-                    setTimeout(() => {
+                    // Drukujemy dopiero po wczytaniu obrazka (wcześniej: po pół sekundy – przy wolnym łączu wychodziła pusta kartka).
+                    let wydrukowano = false;
+                    const drukuj = () => {
+                        if (wydrukowano) return;
+                        wydrukowano = true;
                         printWin.focus();
                         printWin.print();
                         printWin.close();
-                    }, 500);
+                    };
+                    const obraz = printWin.document.querySelector('img');
+                    if (obraz && !obraz.complete) { obraz.onload = () => setTimeout(drukuj, 150); setTimeout(drukuj, 15000); }
+                    else setTimeout(drukuj, 500);
                 }
             };
 
@@ -746,9 +751,9 @@
                             {/* ODBLOKOWANIE PREMIUM / BAZA WZORÓW */}
                             <div className="flex flex-col gap-4 mb-8">
                                 {!isPremium ? (
-                                    <div className="glass-panel p-3 rounded-2xl flex flex-col sm:flex-row justify-between items-center gap-4 border border-purple-500/30 bg-purple-950/20">
+                                    <div className="glass-panel p-3 rounded-2xl hidden sm:flex flex-col sm:flex-row justify-between items-center gap-4 border border-purple-500/30 bg-purple-950/20">
                                         <div className="flex flex-col px-2">
-                                            <span className="text-[10px] font-bold text-purple-300 uppercase tracking-widest">Darmowe użycia: {Math.max(0, 5 - usageCount)}/5</span>
+                                            <span className="text-[10px] font-bold text-purple-300 uppercase tracking-widest">Darmowa grafika na start: {Math.max(0, 1 - usageCount)}/1</span>
                                             <span className="text-[9px] text-slate-400 font-bold">Wersja Free</span>
                                         </div>
                                         <div className="flex items-center gap-2 w-full sm:w-auto">
@@ -896,7 +901,7 @@
                                         {generatingStatus !== '' ? (
                                             <><i className="ph-bold ph-spinner animate-spin text-xl"></i> {generatingStatus}</>
                                         ) : (
-                                            <><i className="ph-bold ph-magic-wand text-xl"></i> Zaprojektuj Plakat {!isPremium && `(${Math.max(0, 5 - usageCount)})`}</>
+                                            <><i className="ph-bold ph-magic-wand text-xl"></i> Zaprojektuj Plakat {!isPremium && `(${Math.max(0, 1 - usageCount)})`}</>
                                         )}
                                     </button>
                                 </div>

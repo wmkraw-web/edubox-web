@@ -108,6 +108,11 @@
         .markdown-body strong { color: #0f172a; font-weight: 800; }
         .markdown-body ul { list-style-type: disc; padding-left: 2rem; margin-bottom: 1rem; }
         .markdown-body li { margin-bottom: 0.5rem; }
+        /* AI zwraca kroki w <ol> i przebieg zajęć w <table> – bez tych reguł (reset Tailwinda) numery znikały, a tabela była zbitym tekstem */
+        .markdown-body ol { list-style-type: decimal; padding-left: 2rem; margin-bottom: 1rem; }
+        .markdown-body table { width: 100%; border-collapse: collapse; margin: 0 0 1.25rem; font-size: 0.9rem; }
+        .markdown-body th, .markdown-body td { border: 1px solid #cbd5e1; padding: 0.5rem 0.6rem; text-align: left; vertical-align: top; }
+        .markdown-body th { background: #fdf2f8; font-weight: 800; color: #0f172a; }
 
         .story-font { font-family: 'Balsamiq Sans', cursive; font-size: 1.3rem; line-height: 1.8; color: #1e293b; }
         .tus-font { font-family: 'Plus Jakarta Sans', sans-serif; color: #0f172a; }
@@ -389,7 +394,10 @@ Pożądane zachowanie: ${params.solution.trim() || 'brak – zaproponuj realny s
                                     aspect_ratio: '1:1'
                                 };
 
-                                const imgData = await secureApiImageCall(payload);
+                                // Nieudany obrazek nie może zabrać gotowej historyjki – pokazujemy ją wtedy bez ilustracji.
+                                let imgData = {};
+                                try { imgData = await secureApiImageCall(payload); }
+                                catch (e) { showToast('Historyjka gotowa, tylko obrazek się nie udał.', 'info'); }
                                 const base64Image = imgData.predictions?.[0]?.bytesBase64Encoded || imgData.artifacts?.[0]?.base64 || imgData.image || imgData.imageUrl || imgData.image_url || imgData.url; 
                                 
                                 let finalImage = null;
@@ -737,8 +745,8 @@ Wiek dziecka: ${params.childAge}`;
                                         </div>
                                     </div>
                                 ) : (
-                                    <div className="w-full max-w-[210mm] print:max-w-full relative fade-in">
-                                        <div className="flex justify-end gap-3 mb-6 print-hidden bg-slate-900/50 p-2 rounded-2xl border border-slate-800 backdrop-blur-md sticky top-24 z-20">
+                                    <div ref={resultRef} className="w-full max-w-[210mm] print:max-w-full relative fade-in scroll-mt-24">
+                                        <div className="flex justify-end gap-3 mb-6 print-hidden bg-slate-900/50 p-2 rounded-2xl border border-slate-800 backdrop-blur-md">
                                             <button onClick={publishToGielda} disabled={isSavingToGielda} className="bg-purple-900/40 border border-purple-500/40 text-purple-300 hover:bg-purple-800 hover:text-white px-5 py-2.5 rounded-xl font-bold flex items-center gap-2 transition-all text-sm disabled:opacity-50">
                                                 <i className="ph-bold ph-globe text-lg"></i> Na Giełdę
                                             </button>
