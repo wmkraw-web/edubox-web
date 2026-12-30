@@ -22,4 +22,15 @@ assert.strictEqual(d.razem, 5);
 assert.strictEqual(d.opis, KLUCZE['kartki-wejscie']);
 assert.deepStrictEqual(d.dni, [{ dzien: '2026-12-18', ile: 3 }, { dzien: '2026-12-17', ile: 2 }]);
 
+// strony i narzędzia: tylko publiczne strony z seo.config.js (lista generowana: npm run liczniki:strony)
+const { STRONY } = require('./liczniki');
+const zConfigu = require('../../seo.config.js').publicPages.map((p) => p.path.replace(/\.html$/, '')).sort();
+assert.deepStrictEqual(STRONY, zConfigu, 'Lista stron nieaktualna – uruchom: npm run liczniki:strony');
+assert.strictEqual(poprawnyKlucz('s-eduocena'), 's-eduocena');
+assert.strictEqual(poprawnyKlucz('ai-eduocena'), 'ai-eduocena');
+assert.strictEqual(poprawnyKlucz('s-podopieczni'), null);
+assert.strictEqual(poprawnyKlucz('s-zdrowie'), null);
+assert.strictEqual(poprawnyKlucz('s-../x'), null);
+assert.strictEqual(zDokumentu({ name: 'x/ai-eduocena', fields: {} }).opis, 'eduocena – generowania AI');
+
 console.log('liczniki.test.js: OK');

@@ -47,6 +47,33 @@ const saveTrialCount = (key, count) => {
     localStorage.setItem(key, JSON.stringify(value));
 };
 
+// Zwrot darmowego użycia, gdy zapytanie do AI się nie udało (awaria serwera, brak internetu, 429).
+// Narzędzia zdejmują użycie PRZED wysłaniem zapytania, więc bez tego błąd serwera zabierał nauczycielowi
+// 1 z 5 dziennych generowań (albo jedyną darmową grafikę). Zwracamy tylko, gdy nieudane zapytanie ruszyło
+// tuż po zdjęciu użycia; jeśli ponowiona próba tego samego generowania się uda, użycie wraca na licznik.
+const CHARGE_WINDOW_MS = 8000;
+const lastCharge = { [TEXT_TRIAL_KEY]: null, [IMAGE_TRIAL_KEY]: null };
+const noteCharge = (key) => { lastCharge[key] = { at: Date.now(), done: false, refunded: false }; };
+const chargeForRequest = (path) => {
+    const key = path === '/api/chat' ? TEXT_TRIAL_KEY : (path === '/api/generate' || path === '/api/malarz') ? IMAGE_TRIAL_KEY : null;
+    const charge = key && lastCharge[key];
+    return charge && !charge.done && Date.now() - charge.at <= CHARGE_WINDOW_MS ? { key, charge } : null;
+};
+const settleCharge = (entry, ok) => {
+    if (!entry) return;
+    const { key, charge } = entry;
+    if (charge !== lastCharge[key]) return;
+    if (ok) {
+        if (charge.refunded) saveTrialCount(key, readTrialCount(key) + 1);
+        charge.done = true;
+    } else if (!charge.done && !charge.refunded) {
+        charge.refunded = true;
+        charge.at = Date.now(); // ponowna próba w tym samym generowaniu nadal należy do tego użycia
+        saveTrialCount(key, Math.max(0, readTrialCount(key) - 1));
+    } else return;
+    try { if (typeof window.updateGlobalLimitDisplay === 'function') window.updateGlobalLimitDisplay(); } catch (e) {}
+};
+
 // Starsze aplikacje zapisują liczniki pod własnymi nazwami albo w formacie
 // { date, count }. Mostek poniżej kieruje je do tej samej, wspólnej puli.
 // Dzięki temu nie trzeba ryzykownie przebudowywać działających generatorów.
@@ -235,13 +262,15 @@ const queueClientError = (message, source, lineno, colno, stack) => {
 
         // Tylko ścieżka pliku (bez domeny) i krótki stos wywołań - to informacje o KODZIE,
         // nie o użytkowniku ani o tym, co wpisał w formularzu.
-        const relativeSource = typeof source === 'string' ? source.replace(window.location.origin, '') : '';
+        // Bez parametrów adresu (fbclid i inne identyfikatory kliknięć) – w pliku i w stosie wywołań.
+        const bezParametrow = (t) => t.replace(/(https?:\/\/[^\s?#)]+)[?#][^\s)]*?(:\d+:\d+)?(?=[\s)]|$)/g, '$1$2');
+        const relativeSource = typeof source === 'string' ? source.replace(window.location.origin, '').split(/[?#]/)[0] : '';
         pendingErrorReports.push({
             message: String(message).slice(0, 500),
             source: relativeSource.slice(0, 200),
             lineno: Number(lineno) || 0,
             colno: Number(colno) || 0,
-            stack: typeof stack === 'string' ? stack.slice(0, 500) : '',
+            stack: typeof stack === 'string' ? bezParametrow(stack).slice(0, 500) : '',
             page: window.location.pathname,
             createdAt: serverTimestamp()
         });
@@ -387,6 +416,7 @@ export const EduBoxCore = {
 
         const newCount = currentCount + 1;
         saveTrialCount(TEXT_TRIAL_KEY, newCount);
+        noteCharge(TEXT_TRIAL_KEY);
 
         onToastUpdate(`Dziś za darmo: wykorzystano ${newCount}/${TEXT_TRIAL_LIMIT} generowań tekstowych`);
         onSuccess(newCount);
@@ -416,6 +446,7 @@ export const EduBoxCore = {
 
         const newCount = currentCount + 1;
         saveTrialCount(IMAGE_TRIAL_KEY, newCount);
+        noteCharge(IMAGE_TRIAL_KEY);
 
         onToastUpdate(`Darmowy start: wykorzystano ${newCount}/${IMAGE_TRIAL_LIMIT} grafiki AI`);
         onSuccess(newCount);
@@ -567,12 +598,27 @@ const showPiiNotice = () => {
 if (typeof window !== 'undefined' && !window.__eduboxGenerationFetchTrackerV1) {
     const nativeFetch = window.fetch.bind(window);
     window.fetch = async (input, init) => {
-        const response = await nativeFetch(input, init);
+        let charge = null;
+        try {
+            const url = new URL(typeof input === 'string' || input instanceof URL ? String(input) : input?.url, window.location.origin);
+            if (url.origin === window.location.origin) charge = chargeForRequest(url.pathname);
+        } catch (e) {}
+        let response;
+        try {
+            response = await nativeFetch(input, init);
+        } catch (error) {
+            // Przerwanie przez użytkownika to nie awaria – zapytanie mogło już kosztować.
+            if (error?.name !== 'AbortError') settleCharge(charge, false);
+            throw error;
+        }
+        settleCharge(charge, response.ok);
         if (response.ok && shouldTrackSuccessfulAiRequest(input, init)) {
             EduBoxCore.bumpGlobalCounter();
             // Ten sam licznik w Google Analytics (zdarzenie niesie adres strony = narzędzie). Licznik
             // w Firestore bywa blokowany regułami bazy, a GA zasila poniedziałkowy raport z Make.
             try { if (typeof window.gtag === 'function') window.gtag('event', 'ai_generation'); } catch (e) {}
+            // I licznik bez ciasteczek (cookie-consent.js → api/_lib/liczniki.js) – widzi też osoby bez zgody na GA.
+            try { if (window.EduBoxLicznik) window.EduBoxLicznik.ai(); } catch (e) {}
         }
         // Serwer usunął z tekstu numer PESEL przed wysłaniem do AI (api/_lib/pii.js) - krótka informacja.
         try {

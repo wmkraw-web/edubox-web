@@ -493,7 +493,7 @@ async function handleNewsletterLista(req, res) {
 async function handleLicznik(req, res) {
   const klucz = poprawnyKlucz(req.body && req.body.klucz);
   if (!klucz) return res.status(400).json({ error: 'Nieznany licznik.' });
-  if (isRateLimited(req, { name: 'licznik', windowMs: 10 * 60 * 1000, max: 30 })) return res.status(204).end();
+  if (isRateLimited(req, { name: 'licznik', windowMs: 10 * 60 * 1000, max: 90 })) return res.status(204).end();
   try {
     const docs = FIRESTORE_DOCS.replace('https://firestore.googleapis.com/v1/', '');
     const r = await fetch(`${FIRESTORE_DOCS}:commit`, {
@@ -512,10 +512,18 @@ async function handleLicznik(req, res) {
 async function handleLicznikiLista(req, res) {
   if (!checkAdminBasicAuth(req)) return res.status(401).json({ error: 'Niepoprawny login lub hasło.' });
   try {
-    const r = await fetch(`${FIRESTORE_DOCS}/${LICZNIKI_KOLEKCJA}?pageSize=100`, { headers: { Authorization: `Bearer ${await firestoreToken()}` } });
-    if (!r.ok) throw new Error(`HTTP ${r.status}`);
-    const d = await r.json();
-    return res.status(200).json({ ok: true, liczniki: (d.documents || []).map(licznikZDokumentu) });
+    // Stron i narzędzi jest ponad 100 (po dwa liczniki na narzędzie), więc czytamy po 300 aż do końca.
+    const token = await firestoreToken();
+    const dokumenty = [];
+    let strona = '';
+    do {
+      const r = await fetch(`${FIRESTORE_DOCS}/${LICZNIKI_KOLEKCJA}?pageSize=300${strona ? `&pageToken=${encodeURIComponent(strona)}` : ''}`, { headers: { Authorization: `Bearer ${token}` } });
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      const d = await r.json();
+      dokumenty.push(...(d.documents || []));
+      strona = d.nextPageToken || '';
+    } while (strona && dokumenty.length < 3000);
+    return res.status(200).json({ ok: true, liczniki: dokumenty.map(licznikZDokumentu) });
   } catch (e) {
     console.error('liczniki-lista error', e && e.message);
     return res.status(502).json({ error: `Nie udało się odczytać liczników: ${e.message}` });

@@ -2,7 +2,7 @@
 // Google Consent Mode v2 startuje domyślnie z analytics_storage:'denied' (patrz blok
 // gtag w <head> każdej strony) - ten skrypt tylko pyta o zgodę i, jeśli ją dostanie,
 // odblokowuje pomiar przez gtag('consent','update', ...). Bez zgody strona i tak
-// działa w 100% normalnie - to jedyny cel tego pliku, nic więcej nie robi.
+// działa w 100% normalnie. (Na końcu pliku jest jeszcze anonimowy licznik wejść.)
 //
 // window.EduBoxCookieConsent.openSettings() pozwala użytkownikowi wrócić i zmienić
 // wcześniejszą decyzję (link "Ustawienia cookies" w stopce/menu) - bez tego, raz
@@ -106,4 +106,36 @@
   };
 
   init();
+})();
+
+// Licznik wejść bez ciasteczek (od 30.12.2026, api/_lib/liczniki.js): samo „+1 dla tej strony” – bez
+// identyfikatora, bez zapisu w przeglądarce, bez IP w bazie. Dzięki temu wiadomo, które narzędzia się przydają,
+// także gdy ktoś nie zgodzi się na Google Analytics. Nie liczymy robotów, podglądów ani przeglądarki właściciela
+// (panel-materialy.html ustawia eduboxNieLicz).
+(function () {
+  function slug() {
+    var p = location.pathname.replace(/^\/+/, '').replace(/\.html$/, '');
+    return p === '' ? 'index' : p;
+  }
+  function wylaczony() {
+    try { if (localStorage.getItem('eduboxNieLicz') === '1') return true; } catch (e) {}
+    return !/(^|\.)eduboxpro\.pl$/.test(location.hostname) || navigator.webdriver ||
+      /bot|crawl|spider|slurp|preview|lighthouse|headless/i.test(navigator.userAgent);
+  }
+  function licz(rodzaj) {
+    try {
+      if (wylaczony()) return;
+      var dane = JSON.stringify({ action: 'licznik', klucz: rodzaj + '-' + slug() });
+      if (navigator.sendBeacon) navigator.sendBeacon('/api/verify-code', new Blob([dane], { type: 'application/json' }));
+      else fetch('/api/verify-code', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: dane, keepalive: true });
+    } catch (e) {}
+  }
+  window.EduBoxLicznik = { ai: function () { licz('ai'); } };
+  // Po 4 s widocznej strony – przypadkowe kliknięcie „wstecz” to nie wejście.
+  var policzone = false;
+  setTimeout(function sprawdz() {
+    if (policzone) return;
+    if (document.visibilityState === 'visible') { policzone = true; licz('s'); }
+    else document.addEventListener('visibilitychange', sprawdz, { once: true });
+  }, 4000);
 })();

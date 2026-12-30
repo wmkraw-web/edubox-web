@@ -859,7 +859,20 @@
                     setStan(s => ({ ...s, status: 'error', blad: e.message }));
                 }
             };
-            useEffect(() => { wczytaj(); }, []);
+            // Ta przeglądarka to właściciel – jego wejść nie liczymy (cookie-consent.js czyta tę flagę).
+            useEffect(() => { try { localStorage.setItem('eduboxNieLicz', '1'); } catch (e) {} wczytaj(); }, []);
+            const [okres, setOkres] = useState(7);
+            // Ranking stron: s-<strona> = wejścia, ai-<strona> = udane generowania AI (od 30.12.2026).
+            const materialy = stan.liczniki.filter(x => !/^(s|ai)-/.test(x.klucz));
+            const od = new Date(Date.now() - (okres - 1) * 86400000).toLocaleDateString('sv-SE');
+            const suma = (x) => (okres ? x.dni.filter(d => d.dzien >= od).reduce((a, d) => a + d.ile, 0) : x.razem);
+            const strony = Object.values(stan.liczniki.reduce((m, x) => {
+                const k = /^(s|ai)-(.+)$/.exec(x.klucz);
+                if (!k) return m;
+                m[k[2]] = m[k[2]] || { strona: k[2], s: 0, ai: 0 };
+                m[k[2]][k[1]] = suma(x);
+                return m;
+            }, {})).filter(x => x.s || x.ai).sort((a, b) => (b.ai - a.ai) || (b.s - a.s));
             return (
                 <div className="bg-slate-900/60 border border-slate-700 rounded-2xl p-5 mb-6">
                     <div className="flex flex-wrap items-center justify-between gap-3">
@@ -871,10 +884,10 @@
                     </div>
                     {stan.status === 'error' && <p className="text-sm font-bold text-rose-400 mt-3">{stan.blad}</p>}
                     {stan.status === 'done' && stan.liczniki.length === 0 && <p className="text-sm text-slate-400 mt-3">Na razie zero – nikt jeszcze nie wszedł od chwili włączenia licznika.</p>}
-                    {stan.status === 'done' && stan.liczniki.length > 0 && (
+                    {stan.status === 'done' && materialy.length > 0 && (
                         <table className="w-full text-sm text-left mt-4">
                             <tbody>
-                                {stan.liczniki.map(x => (
+                                {materialy.map(x => (
                                     <tr key={x.klucz} className="border-b border-slate-800 last:border-0 align-top">
                                         <td className="px-3 py-2 text-slate-100">{x.opis}</td>
                                         <td className="px-3 py-2 text-white font-black text-lg whitespace-nowrap">{x.razem}</td>
@@ -883,6 +896,35 @@
                                 ))}
                             </tbody>
                         </table>
+                    )}
+                    {stan.status === 'done' && (
+                        <div className="mt-6 pt-5 border-t border-slate-800">
+                            <div className="flex flex-wrap items-center justify-between gap-3">
+                                <div>
+                                    <h3 className="font-black text-white">🏆 Które strony i narzędzia się przydają</h3>
+                                    <p className="text-sm text-slate-400">Najpierw te, w których ktoś naprawdę coś wygenerował. Bez robotów i bez Twoich wejść z tej przeglądarki.</p>
+                                </div>
+                                <div className="flex gap-1">
+                                    {[[7, '7 dni'], [30, '30 dni'], [0, 'od początku']].map(([n, t]) => (
+                                        <button key={n} onClick={() => setOkres(n)} aria-pressed={okres === n} className={`px-3 py-1.5 rounded-lg text-sm font-bold ${okres === n ? 'bg-indigo-600 text-white' : 'bg-slate-800 text-slate-300'}`}>{t}</button>
+                                    ))}
+                                </div>
+                            </div>
+                            {strony.length === 0 ? <p className="text-sm text-slate-400 mt-3">W tym okresie jeszcze pusto.</p> : (
+                                <table className="w-full text-sm text-left mt-3">
+                                    <thead><tr className="text-slate-400 border-b border-slate-700"><th className="px-3 py-2">Strona</th><th className="px-3 py-2">Generowania AI</th><th className="px-3 py-2">Wejścia</th></tr></thead>
+                                    <tbody>
+                                        {strony.map(x => (
+                                            <tr key={x.strona} className="border-b border-slate-800 last:border-0">
+                                                <td className="px-3 py-1.5"><a href={x.strona === 'index' ? '/' : `/${x.strona}.html`} target="_blank" rel="noopener" className="text-slate-100 hover:underline">{x.strona}</a></td>
+                                                <td className="px-3 py-1.5 text-white font-bold">{x.ai || '–'}</td>
+                                                <td className="px-3 py-1.5 text-slate-300">{x.s || '–'}</td>
+                                            </tr>
+                                        ))}
+                                    </tbody>
+                                </table>
+                            )}
+                        </div>
                     )}
                 </div>
             );

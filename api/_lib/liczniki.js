@@ -10,6 +10,12 @@
 
 const KOLEKCJA = 'liczniki';
 
+// Od 30.12.2026 także wejścia na każdą publiczną stronę (`s-<slug>`) i udane generowania AI (`ai-<slug>`) –
+// żeby było widać, które narzędzia naprawdę się przydają (GA widzi tylko osoby po zgodzie na cookies, a licznik
+// kliknięć w Firestore blokują reguły bazy). Listę stron tworzy `npm run liczniki:strony` z seo.config.js
+// (test pilnuje aktualności). Wysyła: cookie-consent.js (wejście) i global-core.js (AI).
+const STRONY = require('./licznikiStrony.json');
+
 // Tylko te klucze – nikt z zewnątrz nie dopisze sobie dowolnych dokumentów.
 const KLUCZE = {
   'kartki-wejscie': 'Kartki świąteczne – wejścia na stronę',
@@ -48,7 +54,15 @@ function dzienPL(now) {
 
 function poprawnyKlucz(v) {
   const k = String(v == null ? '' : v).trim();
-  return Object.prototype.hasOwnProperty.call(KLUCZE, k) ? k : null;
+  if (Object.prototype.hasOwnProperty.call(KLUCZE, k)) return k;
+  const m = /^(?:s|ai)-([a-z0-9-]{1,90})$/.exec(k);
+  return m && STRONY.includes(m[1]) ? k : null;
+}
+
+function opis(klucz) {
+  if (Object.prototype.hasOwnProperty.call(KLUCZE, klucz)) return KLUCZE[klucz];
+  const m = /^(s|ai)-(.+)$/.exec(klucz);
+  return m ? `${m[2]} – ${m[1] === 'ai' ? 'generowania AI' : 'wejścia'}` : klucz;
 }
 
 // Treść zapytania documents:commit – atomowe +1 w polu `razem` i w polu dnia (np. d20261218).
@@ -74,7 +88,7 @@ function zDokumentu(doc) {
   const dni = Object.keys(f).filter((k) => /^d\d{8}$/.test(k))
     .map((k) => ({ dzien: `${k.slice(1, 5)}-${k.slice(5, 7)}-${k.slice(7, 9)}`, ile: liczba(f[k]) }))
     .sort((a, b) => b.dzien.localeCompare(a.dzien));
-  return { klucz, opis: KLUCZE[klucz] || klucz, razem: liczba(f.razem), dni };
+  return { klucz, opis: opis(klucz), razem: liczba(f.razem), dni };
 }
 
-module.exports = { KOLEKCJA, KLUCZE, dzienPL, poprawnyKlucz, commitBody, zDokumentu };
+module.exports = { KOLEKCJA, KLUCZE, STRONY, dzienPL, poprawnyKlucz, commitBody, zDokumentu };
