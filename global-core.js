@@ -157,6 +157,8 @@ const installLegacyTrialBridge = () => {
                 if (safeCount > readTrialCount(trialKey)) noteCharge(trialKey); // zwrot przy nieudanym zapytaniu
                 const stored = trialKey === TEXT_TRIAL_KEY ? { date: localDate(), count: safeCount } : { count: safeCount };
                 nativeSetItem.call(this, trialKey, JSON.stringify(stored));
+                // Licznik w menu od razu po zapisie – inaczej pokazywał „1 / 1”, choć grafika była już wykorzystana.
+                setTimeout(() => { try { if (typeof window.updateGlobalLimitDisplay === 'function') window.updateGlobalLimitDisplay(); } catch (e) {} }, 0);
             }
             return nativeSetItem.call(this, key, value);
         };

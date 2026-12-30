@@ -45,7 +45,18 @@ function falPreset(ratio) {
 }
 
 // Zestaw prób (od najlepszej) dla danego rodzaju zadania.
-function buildAttempts(o) {
+// Test 30.12.2026: „ptaki w karmniku” wychodziły jako kardynał i modrosójka błękitna (ptaki z Ameryki). Przy przyrodzie
+// prosimy o gatunki z Polski – chyba że opis sam mówi o innym miejscu albo o zwierzętach egzotycznych.
+const PRZYRODA = /\b(birds?|bird feeder|birdhouse|forest|woodland|meadow|wildlife)\b|ptak|karmnik|\blas(u|ie|em|y)?\b|łąk/i;
+const INNE_MIEJSCE = /exotic|tropical|jungle|rainforest|safari|africa|australia|america|antarctic|arctic|penguin|parrot|ostrich|flamingo|egzotyczn|tropikaln|dżungl|afryk|ameryk|papug|pingwin|flaming|struś/i;
+function withPolishNature(prompt) {
+  const p = String(prompt || '');
+  if (!PRZYRODA.test(p) || INNE_MIEJSCE.test(p)) return prompt;
+  return `${p} If wild birds, animals or plants appear, show only species native to Poland (for example great tit, blue tit, bullfinch, sparrow, robin, woodpecker) – no North American species such as northern cardinal or blue jay.`;
+}
+
+function buildAttempts(options) {
+  const o = { ...options, prompt: withPolishNature(options.prompt) };
   const ratio = ratioOf(o);
   const negative = o.negativePrompt ? ` Avoid: ${o.negativePrompt}.` : '';
   const seed = typeof o.seed === 'number' && Number.isFinite(o.seed) ? { seed: Math.floor(o.seed) } : {};

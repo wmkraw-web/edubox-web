@@ -200,4 +200,12 @@ test('seed decyduje model, który faktycznie dostaje żądanie', () => {
   assert.strictEqual(falModel('imageToImage').acceptsSeed, true, 'SDXL przyjmuje seed');
 });
 
+test('przyroda: gatunki z Polski, chyba że opis mówi o innym miejscu', () => {
+  const p = (prompt, extra) => buildAttempts({ prompt, ...extra })[0].payload.prompt;
+  assert.ok(/native to Poland/.test(p('winter birds at a bird feeder')));
+  assert.ok(/native to Poland/.test(p('Ptaki w karmniku', { kind: 'design' })));
+  assert.ok(!/native to Poland/.test(p('parrots, birds of the jungle')));
+  assert.ok(!/native to Poland/.test(p('a boy eating an apple')));
+});
+
 console.log('\n' + ok + ' OK' + (process.exitCode ? ', są błędy' : ', 0 błędów'));
