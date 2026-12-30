@@ -86,7 +86,7 @@ function render(center) {
     gtag('js', new Date());
     gtag('config', 'G-CL194R0J5H');
   </script>
-  <script src="https://unpkg.com/@phosphor-icons/web"></script>
+  <script src="https://unpkg.com/@phosphor-icons/web@2.1.2"></script>
 </head>
 <body class="min-h-screen bg-slate-50 text-slate-900 antialiased dark:bg-slate-950 dark:text-white">
   <div id="wspolne-menu-kontener"></div>
