@@ -47,7 +47,7 @@ module.exports = {
     { path: 'edukasia.html' },
     {
       path: 'edukatalog.html',
-      seoDescription: 'EduKatalog tworzy profesjonalną ofertę zajęć dodatkowych na podstawie aktualnej listy aplikacji EduBox AI.',
+      seoDescription: 'Lista wszystkich narzędzi EduBox z krótkimi opisami, ułożona w kategorie i gotowa do druku albo zapisania w PDF – np. na radę pedagogiczną. Za darmo.',
     },
     { path: 'edukomiks.html' },
     { path: 'edukorektor.html' },

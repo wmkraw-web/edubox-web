@@ -230,11 +230,11 @@
           <li><a href="edubiurokrata.html?mode=notatka" style="color:inherit;text-decoration:underline">Notatki Służbowe</a> – Zmienia emocjonalny opis zdarzenia w chłodną, urzędową notatkę.</li>
           <li><a href="eduocena.html" style="color:inherit;text-decoration:underline">EduOcena AI</a> – Kreator Ocen Opisowych. Wyklikaj gotowe zdania bez limitu albo poproś AI o ułożenie tekstu.</li>
           <li><a href="edukorektor.html" style="color:inherit;text-decoration:underline">EduKorektor AI (NAZU)</a> – Sprawdza tekst ucznia, podając 2 jego mocne strony (zamiast jedynek).</li>
-          <li><a href="eduwpisy.html" style="color:inherit;text-decoration:underline">EduWpisy PRO (Dziennik)</a> – Koniec wymyślania! Generuje rzetelne, urzędowe wpisy do dziennika (Librus/Vulcan) z uwzględnieniem zapisów o dzieciach ze SPE.</li>
+          <li><a href="eduwpisy.html" style="color:inherit;text-decoration:underline">EduWpisy PRO (Dziennik)</a> – Koniec wymyślania! Układa rzeczowe tematy i wpisy do e-dziennika (Librus, Vulcan) z tego, co naprawdę było na zajęciach.</li>
           <li><a href="edupdf.html" style="color:inherit;text-decoration:underline">EduPDF Edytor</a> – Korektor i wypełniacz plików PDF. Zamazuj błędy, dodawaj własny tekst i twórz puste strony bez psucia oryginalnego układu.</li>
           <li><a href="eduraport.html" style="color:inherit;text-decoration:underline">EduRaport AI</a> – Sprawozdania z wycieczek, projektów, zajęć i akcji - z Twoich notatek, bez dopisywania celów i liczb.</li>
           <li><a href="edunotariusz.html" style="color:inherit;text-decoration:underline">EduNotariusz AI</a> – Notatki służbowe i protokoły: rzeczowy zapis faktów z trudnej rozmowy lub zebrania.</li>
-          <li><a href="edukatalog.html" style="color:inherit;text-decoration:underline">EduKatalog (Generator Ofert)</a> – Automatycznie tworzy profesjonalną ofertę zajęć dodatkowych na bazie Twoich aplikacji EduBox.</li>
+          <li><a href="edukatalog.html" style="color:inherit;text-decoration:underline">EduKatalog (lista narzędzi do druku)</a> – Wszystkie narzędzia EduBox z krótkimi opisami na kilku stronach A4 – do wydruku albo PDF, np. na radę pedagogiczną.</li>
         </ul>
         <p style="margin:0 0 12px"><a href="centrum-dokumenty.html" style="color:inherit;text-decoration:underline">Zobacz wszystkie: Dokumenty i biurokracja szkolna →</a></p>
         <h2 style="font-size:1.15rem;font-weight:700;margin:24px 0 4px">Terapia, AAC i wsparcie SPE</h2>
@@ -259,7 +259,7 @@
         <ul style="padding-left:20px;margin:8px 0 20px">
           <li><a href="edudyplom.html" style="color:inherit;text-decoration:underline">EduDyplom Wideo</a> – Animowany dyplom wideo dopasowany do okazji i wieku dziecka - unikalna grafika AI za każdym razem.</li>
           <li><a href="edupodsumowanie.html" style="color:inherit;text-decoration:underline">EduPodsumowanie</a> – Efektowne wideo-podsumowanie dowolnego wydarzenia (rok, wycieczka, projekt, konkurs) w stylu &quot;Wrapped&quot; - z muzyką w tle, dopasowane do wieku dzieci.</li>
-          <li><a href="edudekorator.html" style="color:inherit;text-decoration:underline">EduWystrój AI</a> – Kreator całych pakietów dekoracyjnych. Generuje gazetki, kodeksy, dekoracje na drzwi i szyldy w perfekcyjnym formacie wektorowym do druku.</li>
+          <li><a href="edudekorator.html" style="color:inherit;text-decoration:underline">EduWystrój AI</a> – Kreator całych pakietów dekoracyjnych. Generuje gazetki, kodeksy, dekoracje na drzwi i szyldy gotowe do druku i wycięcia.</li>
           <li><a href="edugenerator.html" style="color:inherit;text-decoration:underline">EduGenerator PRO</a> – Dyplomy w 4 krokach: 13 gotowych okazji (Dzień Chłopaka, Mamy, Pasowanie...), cała lista dzieci naraz, ozdobne tło od AI, druk i PDF.</li>
           <li><a href="edudyplomy.html" style="color:inherit;text-decoration:underline">EduDyplomy AI</a> – Podziękowania dla rodziców, sponsorów i instytucji oraz rymowane dyplomy &quot;z przymrużeniem oka&quot; na koniec roku.</li>
           <li><a href="magiccolor.html" style="color:inherit;text-decoration:underline">Magic Color AI</a> – Inteligentny rysownik. Wpisz dowolny pomysł, a AI narysuje go dla Twoich dzieci.</li>
@@ -1223,6 +1223,10 @@ useEffect(() => {
         if (!localStorage.getItem('eduboxVisited')) { localStorage.setItem('eduboxVisited', '1'); return; }
         const seenId = localStorage.getItem('eduboxSeenAnnouncementId');
         if (seenId === window.OGLOSZENIE.id) return;
+        // Jak w menu.html: dopiero od trzeciej otwartej strony i po decyzji o cookies – nowa osoba najpierw widzi stronę.
+        const otwarcia = Math.min(99, Number(localStorage.getItem('eduboxOtwarcia') || 0) + 1);
+        localStorage.setItem('eduboxOtwarcia', String(otwarcia));
+        if (otwarcia < 3 || !localStorage.getItem('eduboxCookieConsent')) return;
         setAnnouncement(window.OGLOSZENIE);
     };
     checkAnnouncement();
@@ -1235,6 +1239,7 @@ const closeAnnouncement = () => {
     setAnnouncement(null);
 };
             const [activeCategory, setActiveCategory] = useState('all');
+            const [wszystkieNarzedzia, setWszystkieNarzedzia] = useState(false);
 
             // Zapis na powiadomienia o nowościach - jeden e-mail, bez zakładania konta.
             const [newsletterEmail, setNewsletterEmail] = useState('');
@@ -1290,7 +1295,8 @@ const closeAnnouncement = () => {
                         const enriched = list
                             .map(item => ({ ...item, appData: APPS.find(app => app.url === item.url || appBaseUrl(app.url) === appBaseUrl(item.url)) }))
                             .filter(item => item.appData);
-                        setPopularApps(enriched);
+                        // Licznik kliknięć bywa zablokowany regułami bazy (wszędzie „1”) – ranking bez różnic nic nie mówi, więc go nie pokazujemy.
+                        setPopularApps(enriched[0] && enriched[0].count >= 5 ? enriched : []);
                     }, 5);
                     return () => { unsubCounter && unsubCounter(); unsubPopular && unsubPopular(); };
                 };
@@ -1334,8 +1340,19 @@ const closeAnnouncement = () => {
                 return matchesSearch && matchesCategory;
             });
 
+            // Na start tylko 12 najczęściej używanych (kolejność z Google Analytics, 10–12.2026), reszta po kliknięciu –
+            // pełna lista 68 kafelków miała na telefonie ponad 30 000 px. Szukanie i kategorie pokazują wszystko od razu.
+            const NA_START = ['eduocena.html', 'asystent-pedagoga.html', 'edudialog.html?mode=ppp', 'eduwpisy.html', 'edulekcja360.html', 'edubajka.html', 'edukomiks.html', 'edugazetka.html', 'eduprezentacja.html', 'edusprawozdania.html', 'eduscenariusz.html', 'zanimklikniesz.html'];
+            const skrocona = !wszystkieNarzedzia && activeCategory === 'all' && searchTerm === '';
+            const shownApps = skrocona ? NA_START.map(u => APPS.find(a => a.url === u)).filter(Boolean) : filteredApps;
+
+            const ile = (kat) => APPS.filter(a => a.category === kat).length;
             const categoryButtons = [
-                { id: 'all', label: 'Wszystkie Narzędzia', icon: 'ph-squares-four' },
+                { id: 'all', label: 'Wszystkie', icon: 'ph-squares-four' },
+                { id: 'biurokracja', label: `Dokumenty (${ile('biurokracja')})`, icon: 'ph-files' },
+                { id: 'zajecia', label: `Lekcje i gry (${ile('zajecia')})`, icon: 'ph-chalkboard-teacher' },
+                { id: 'terapia', label: `Terapia i SPE (${ile('terapia')})`, icon: 'ph-heart' },
+                { id: 'grafika', label: `Grafika (${ile('grafika')})`, icon: 'ph-palette' },
                 { id: 'favorites', label: 'Ulubione', icon: 'ph-star', color: 'text-yellow-500' }
             ];
 
@@ -1354,7 +1371,7 @@ const closeAnnouncement = () => {
                 🎉 Nowość
             </div>
             <h3 className="text-xl font-black text-slate-900 dark:text-white mb-3">{announcement.title}</h3>
-            <p className="text-slate-600 dark:text-slate-300 text-sm leading-relaxed mb-6">{announcement.message}</p>
+            <p className="text-slate-600 dark:text-slate-300 text-sm leading-relaxed mb-6 whitespace-pre-line">{announcement.message}</p>
             {announcement.linkUrl && announcement.linkText && (
                 <a href={announcement.linkUrl} className="inline-flex items-center gap-2 bg-blue-600 hover:bg-blue-500 text-white px-5 py-2.5 rounded-full text-sm font-bold transition-all">
                     {announcement.linkText}
@@ -1372,21 +1389,21 @@ const closeAnnouncement = () => {
 
                     {/* NAWIGACJA (Z widocznym przełącznikiem jasny/ciemny) */}
                      <nav className="fixed top-0 w-full z-[90] bg-white/80 dark:bg-slate-950/80 backdrop-blur-xl border-b border-slate-200 dark:border-slate-800 transition-colors">
-                        <div className="max-w-7xl mx-auto px-6 h-20 flex items-center justify-between">
-                            <div className="flex items-center gap-3 cursor-pointer" onClick={() => window.scrollTo(0,0)}>
+                        <div className="max-w-[90rem] mx-auto px-6 h-20 gap-4 flex items-center justify-between">
+                            <div className="flex items-center gap-3 cursor-pointer shrink-0" onClick={() => window.scrollTo(0,0)}>
                                 <div className="w-10 h-10 bg-blue-600 rounded-xl flex items-center justify-center shadow-[0_0_15px_rgba(59,130,246,0.5)]">
                                     <i className="ph-bold ph-graduation-cap text-white text-2xl"></i>
                                 </div>
                                 <span className="text-xl font-extrabold tracking-tight text-slate-900 dark:text-white">EduBox<span className="text-blue-600 dark:text-blue-500">AI</span></span>
                             </div>
                             
-                            <div className="flex items-center gap-4 md:gap-8 text-xs font-black uppercase tracking-widest">
-                                <div className="hidden md:flex items-center gap-6 text-slate-600 dark:text-slate-400">
+                            <div className="flex items-center gap-3 lg:gap-4 xl:gap-5 text-xs font-black uppercase tracking-wide whitespace-nowrap">
+                                <div className="hidden lg:flex items-center gap-4 xl:gap-5 text-slate-600 dark:text-slate-400">
                                     <a href="#narzedzia" className="hover:text-blue-600 dark:hover:text-blue-400 transition-colors">Narzędzia</a>
                                     <a href="#o-projekcie" className="hover:text-blue-600 dark:hover:text-blue-400 transition-colors">O projekcie</a>
                                     <a href="blog.html" className="hover:text-blue-600 dark:hover:text-blue-400 transition-colors">Blog</a>
                                     <a href="co-nowego.html" className="hover:text-blue-600 dark:hover:text-blue-400 transition-colors">Co nowego</a>
-                                    <a href="#wideo" className="hover:text-blue-600 dark:hover:text-blue-400 transition-colors">Galeria</a>
+                                    <a href="#wideo" className="hidden xl:inline hover:text-blue-600 dark:hover:text-blue-400 transition-colors">Galeria</a>
                                     <a href="oferta.pdf" target="_blank" className="flex items-center gap-1.5 text-emerald-600 dark:text-emerald-400 hover:text-emerald-500 transition-colors">📄 Katalog</a>
                                     <a href="teczka.html" className="hidden xl:flex items-center gap-1.5 text-cyan-600 dark:text-cyan-400 hover:text-cyan-500 transition-colors">📁 Teczka</a>
                                 </div>
@@ -1402,19 +1419,19 @@ const closeAnnouncement = () => {
                                 
                                 <button
                                     onClick={() => setShowProModal(true)}
-                                    className="hidden md:flex items-center gap-1.5 text-slate-600 dark:text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 transition-colors px-2"
+                                    className="hidden lg:flex items-center gap-1.5 text-slate-600 dark:text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 transition-colors px-2"
                                     title="Mam kod PRO"
                                 >
                                     🔑 Mam kod PRO
                                 </button>
 
-                                <a href={BUY_COFFEE_LINK} target="_blank" className="hidden md:flex items-center gap-2 bg-blue-600 text-white px-6 py-3 rounded-full hover:bg-blue-500 transition-all shadow-[0_0_20px_rgba(59,130,246,0.4)] active:scale-95 group">
+                                <a href={BUY_COFFEE_LINK} target="_blank" className="hidden lg:flex items-center gap-2 bg-blue-600 text-white px-5 py-3 rounded-full hover:bg-blue-500 transition-all shadow-[0_0_20px_rgba(59,130,246,0.4)] active:scale-95 group">
     Postaw Kawę <span className="group-hover:-translate-y-1 group-hover:rotate-12 transition-transform duration-300">☕</span>
 </a>
 
                                 <button
                                     onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-                                    className="md:hidden p-2 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors border border-slate-200 dark:border-slate-700 flex items-center justify-center w-10 h-10"
+                                    className="lg:hidden p-2 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors border border-slate-200 dark:border-slate-700 flex items-center justify-center w-10 h-10"
                                     aria-label="Menu"
                                 >
                                     <i className={`ph-bold ${mobileMenuOpen ? 'ph-x' : 'ph-list'} text-xl`}></i>
@@ -1423,7 +1440,7 @@ const closeAnnouncement = () => {
                         </div>
 
                         {mobileMenuOpen && (
-                            <div className="md:hidden bg-white dark:bg-slate-950 border-t border-slate-200 dark:border-slate-800 px-6 py-3 flex flex-col">
+                            <div className="lg:hidden bg-white dark:bg-slate-950 border-t border-slate-200 dark:border-slate-800 px-6 py-3 flex flex-col">
                                 <a href="#narzedzia" onClick={() => setMobileMenuOpen(false)} className="py-3 text-sm font-bold text-slate-700 dark:text-slate-300 border-b border-slate-100 dark:border-slate-800">Narzędzia</a>
                                 <a href="#o-projekcie" onClick={() => setMobileMenuOpen(false)} className="py-3 text-sm font-bold text-slate-700 dark:text-slate-300 border-b border-slate-100 dark:border-slate-800">O projekcie</a>
                                 <a href="blog.html" className="py-3 text-sm font-bold text-slate-700 dark:text-slate-300 border-b border-slate-100 dark:border-slate-800">Blog</a>
@@ -1783,7 +1800,7 @@ const closeAnnouncement = () => {
                                 {categoryButtons.map(cat => (
                                     <button 
                                         key={cat.id} onClick={() => { setActiveCategory(cat.id); setSearchTerm(''); }} 
-                                        className={`px-6 py-3 rounded-2xl font-bold text-sm flex items-center gap-2 transition-all shadow-sm ${activeCategory === cat.id ? 'bg-blue-600 text-white shadow-blue-500/30 scale-105 border-blue-600' : 'bg-white dark:bg-slate-800/50 text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white border border-slate-200 dark:border-slate-700'}`}
+                                        className={`px-4 py-2.5 sm:px-6 sm:py-3 rounded-2xl font-bold text-sm flex items-center gap-2 transition-all shadow-sm ${activeCategory === cat.id ? 'bg-blue-600 text-white shadow-blue-500/30 scale-105 border-blue-600' : 'bg-white dark:bg-slate-800/50 text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white border border-slate-200 dark:border-slate-700'}`}
                                     >
                                         <i className={`ph-bold ${cat.icon} text-lg ${cat.color || ''}`}></i>
                                         {cat.label}
@@ -1807,14 +1824,24 @@ const closeAnnouncement = () => {
                             </div>
                         </Reveal>
 
-                        {filteredApps.length > 0 ? (
+                        {shownApps.length > 0 ? (
+                            <>
                             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6 md:gap-8">
-                                {filteredApps.map((app, i) => (
+                                {shownApps.map((app, i) => (
                                     <Reveal key={app.title} delay={(i % 4) * 50} className={app.featured ? 'sm:col-span-2 lg:col-span-2 xl:col-span-2' : ''}>
                                         <AppCard app={app} isFavorite={favorites.includes(app.url)} onToggleFavorite={(url) => toggleFavorite(url)} onClick={handleAppClick} />
                                     </Reveal>
                                 ))}
                             </div>
+                            {skrocona && (
+                                <div className="text-center mt-10">
+                                    <button onClick={() => setWszystkieNarzedzia(true)} className="inline-flex items-center gap-2 bg-blue-600 hover:bg-blue-500 text-white font-bold px-8 py-4 rounded-2xl text-sm shadow-lg transition-colors">
+                                        <i className="ph-bold ph-squares-four text-lg"></i> Pokaż wszystkie narzędzia ({APPS.length})
+                                    </button>
+                                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-3">Powyżej te, po które nauczyciele sięgają najczęściej.</p>
+                                </div>
+                            )}
+                            </>
                         ) : (
                             <div className="text-center py-20 bg-white dark:bg-slate-900/50 rounded-[2.5rem] border border-slate-200 dark:border-slate-800 shadow-inner">
                                 <i className="ph-fill ph-ghost text-6xl text-slate-300 dark:text-slate-700 mb-4 inline-block"></i>

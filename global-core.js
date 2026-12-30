@@ -362,6 +362,32 @@ const loadToCanvas = (src, maxPx = 0, tlo = '') => new Promise((resolve, reject)
     img.src = src;
 });
 
+// „Kopiuj” w przeglądarce Facebooka i na starszych telefonach: writeText bywa zablokowane i przycisk milczał.
+// Zapas przez ukryte pole tekstowe; dopiero gdy i to zawiedzie, narzędzie dostaje błąd jak dotąd.
+if (typeof navigator !== 'undefined' && typeof document !== 'undefined') {
+    const kopiujZapasem = (tekst) => {
+        const pole = document.createElement('textarea');
+        pole.value = String(tekst);
+        pole.setAttribute('readonly', '');
+        pole.style.cssText = 'position:fixed;top:0;left:0;opacity:0;font-size:16px';
+        document.body.appendChild(pole);
+        pole.select();
+        pole.setSelectionRange(0, pole.value.length);
+        let ok = false;
+        try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+        pole.remove();
+        return ok;
+    };
+    try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+            const oryginal = navigator.clipboard.writeText.bind(navigator.clipboard);
+            navigator.clipboard.writeText = (tekst) => oryginal(tekst).catch((err) => { if (!kopiujZapasem(tekst)) throw err; });
+        } else {
+            Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async (tekst) => { if (!kopiujZapasem(tekst)) throw new Error('Nie udało się skopiować'); } } });
+        }
+    } catch (e) { /* przeglądarka nie pozwala podmienić – zostaje jak było */ }
+}
+
 // Telefon: ramka „Jak to działa” zwinięta do dwóch linijek (style .eb-zwin w edubox-ui.css), dotknięcie rozwija.
 // Szukamy po treści, bo narzędzia mają tę ramkę w kilku wersjach klas. Raz rozwinięta zostaje rozwinięta.
 if (typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(max-width: 640px)').matches) {
@@ -694,11 +720,22 @@ const showPiiNotice = () => {
 // Nie liczymy rozpoczętych ani nieudanych prób, odczytów statusu wideo i syntezy głosu.
 if (typeof window !== 'undefined' && !window.__eduboxGenerationFetchTrackerV1) {
     const nativeFetch = window.fetch.bind(window);
+    // Telefon, narzędzia z panelem nad podglądem (layout-mobile.css): po kliknięciu „Generuj” wynik pisał się poniżej
+    // ekranu i wyglądało to, jakby nic się nie działo. Przewijamy do podglądu – raz, tylko tuż po kliknięciu.
+    let ostatniKlik = 0;
+    document.addEventListener('click', () => { ostatniKlik = Date.now(); }, true);
+    const pokazPodglad = (path) => {
+        if (!['/api/chat', '/api/generate', '/api/malarz'].includes(path) || Date.now() - ostatniKlik > 1500 || window.innerWidth >= 1024) return;
+        const podglad = document.querySelector('#root > div > aside ~ main');
+        if (!podglad) return;
+        ostatniKlik = 0;
+        setTimeout(() => window.scrollTo({ top: Math.max(0, podglad.getBoundingClientRect().top + window.scrollY - 64), behavior: 'smooth' }), 150);
+    };
     window.fetch = async (input, init) => {
         let charge = null;
         try {
             const url = new URL(typeof input === 'string' || input instanceof URL ? String(input) : input?.url, window.location.origin);
-            if (url.origin === window.location.origin) charge = chargeForRequest(url.pathname);
+            if (url.origin === window.location.origin) { charge = chargeForRequest(url.pathname); pokazPodglad(url.pathname); }
         } catch (e) {}
         let response;
         try {

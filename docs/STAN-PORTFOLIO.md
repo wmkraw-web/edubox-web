@@ -86,7 +86,7 @@ przy okazji innych zmian w danym pliku. Nie ma potrzeby robić z tego osobnej ak
 | EduAwans | `eduawans.html` | – | ✅ | ✅ | ✅ | ✅ | ✅ | · | ✅ ISAP |
 | EduBiurokrata AI | `edubiurokrata.html` | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | · | ✅ ISAP |
 | Baza Druków | `edudruki.html` | – | – | – | ✅ | ✅ | ✅ | · | ✅ ISAP |
-| EduKatalog (Generator Ofert) | `edukatalog.html` | – | – | – | ✅ | ✅ | ✅ | · | · |
+| EduKatalog (lista narzędzi do druku) | `edukatalog.html` | – | – | – | ✅ | ✅ | ✅ | · | · |
 | EduKorektor AI (NAZU) | `edukorektor.html` | – | – | – | ✅ | ✅ | ✅ | ✅ | · |
 | EduNotariusz AI | `edunotariusz.html` | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | · | · |
 | EduOcena AI | `eduocena.html` | – | ✅ | ✅ | ✅ | ✅ | ✅ | · | ✅ ISAP |
