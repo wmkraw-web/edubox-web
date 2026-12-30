@@ -57,7 +57,7 @@
   }
 
   // Ile sensownego tekstu udało się odczytać – do PORÓWNANIA tego samego skanu w różnych orientacjach.
-  // Wydruki z urządzeń mają zrzut ekranu obrócony o 90° na kartce:
+  // Niektóre wydruki z urządzeń mają zrzut ekranu obrócony o 90° na kartce:
   // rozpoznawanie czyta wtedy poziomy nagłówek i stopkę, a wszystkie parametry zostają na boku jako śmieci.
   // Wyższa liczba = więcej prawdziwych słów. Wartość jest bez znaczenia sama w sobie, liczy się porównanie.
   function orientationScore(text) {
