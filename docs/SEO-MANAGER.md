@@ -23,8 +23,6 @@ jego tytułu, opisu i metadanych społecznościowych.
 - **Publiczne:** strona główna, blog, „Co nowego”, standardy ochrony
   małoletnich, cztery centra tematyczne oraz 58 unikalnych lokalnych narzędzi
   z `apps.js`.
-- **Publiczny EduKatalog:** `edukatalog.html` jest aplikacją dla użytkowników i
-  występuje w katalogu, więc należy do stron publicznych.
 - **Prywatne/redakcyjne:** Generator Influencerki (`ewamarketing.html`),
   Generator Wideo Ani (`aniawideo.html`), Kreator Wpisów do Menu,
   Redaktor Ogłoszeń i Redaktor Bloga.

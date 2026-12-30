@@ -52,7 +52,7 @@ const usesSharedLayer = (s) => /<link[^>]+edubox-ui\.css/.test(s);
 // medale i zaproszenia) - wymuszanie czerni zepsułoby ich sens.
 const DECORATIVE = new Set([
   'magicletters.html', 'edudekorator.html', 'edugenerator.html', 'edumalarz.html',
-  'edudyplomy.html', 'edugazetka.html', 'edustudio.html', 'magiccolor.html',
+  'edudyplomy.html', 'edugazetka.html', 'magiccolor.html',
   'edupiktogram.html', 'edusymbol.html', 'eduplakat.html'
 ]);
 

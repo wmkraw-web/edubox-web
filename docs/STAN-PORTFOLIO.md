@@ -2,7 +2,7 @@
 
 <!-- PLIK GENEROWANY: node scripts/stan-portfolio.js. Nie edytuj ręcznie. -->
 
-Wygenerowano: 2026-12-30 · stron narzędzi: **61** · kafelków w katalogu: **68** (część to głębokie linki `?mode=` do tej samej strony).
+Wygenerowano: 2026-12-30 · stron narzędzi: **57** · kafelków w katalogu: **62** (część to głębokie linki `?mode=` do tej samej strony).
 
 Ten plik odpowiada na pytanie „co jest już zrobione, a co zostało?" bez zgadywania:
 powstaje z faktycznych plików, nie z notatek. Po każdej większej zmianie odpal
@@ -19,17 +19,17 @@ w podglądzie wydruku (Ctrl+P), nie jako listę błędów.
 
 | Cecha | Jest | Do zrobienia | Brak | Po co to |
 | --- | --- | --- | --- | --- |
-| Kartka A4 | 11 | 0 | 50 | wzorzec generatorów dokumentów: AI zwraca czysty HTML, podgląd jako kartka, edycja przed eksportem |
-| Strumień | 24 | 0 | 37 | tekst pojawia się na bieżąco; bez tego nauczyciel czeka w ciszy nawet 100 s |
-| Prawdziwy .docx | 24 | 0 | 37 | plik „.doc" z HTML-em w środku (mime application/msword) Word otwiera z ostrzeżeniem, a Dokumenty Google potrafią go odrzucić |
-| Czysty wydruk | 50 | 0 | 0 | jasnoszary tekst (`text-slate-400` i pokrewne – 1284 wystąpienia) jest na wydruku praktycznie niewidoczny, a `body { color: black }` go nie przebija, bo klasa Tailwinda ma wyższą specyficzność. Od 10.2026 załatwia to wspólna reguła w `edubox-ui.css` w `@media print`, więc wystarcza podpięcie warstwy; `printDoc` albo własna reguła czerni też się liczą. Dekoratory drukują w kolorze – tam `text-white` celowo zostaje białe. |
-| Nowy wygląd | 61 | 0 | 0 | wspólna warstwa edubox-ui.css: spokojne powierzchnie z prawdziwym cieniem zamiast neonowych poświat i pływających bąbli z 2021. Neony wpisane w markup wygasza reguła [class*="shadow-[0_0_"] w tym pliku, więc podpięcie linku wystarcza – klas nie trzeba czyścić z markupu. |
-| „Jak to działa" | 61 | 0 | 0 | info-box blisko góry formularza - konwencja z CLAUDE.md |
-| Wspólna pula | 29 | 0 | 12 | EduBoxCore.executeWithLimitCheck zamiast własnego licznika per-aplikacja |
+| Kartka A4 | 11 | 0 | 46 | wzorzec generatorów dokumentów: AI zwraca czysty HTML, podgląd jako kartka, edycja przed eksportem |
+| Strumień | 22 | 0 | 35 | tekst pojawia się na bieżąco; bez tego nauczyciel czeka w ciszy nawet 100 s |
+| Prawdziwy .docx | 23 | 0 | 34 | plik „.doc" z HTML-em w środku (mime application/msword) Word otwiera z ostrzeżeniem, a Dokumenty Google potrafią go odrzucić |
+| Czysty wydruk | 47 | 0 | 0 | jasnoszary tekst (`text-slate-400` i pokrewne – 1284 wystąpienia) jest na wydruku praktycznie niewidoczny, a `body { color: black }` go nie przebija, bo klasa Tailwinda ma wyższą specyficzność. Od 10.2026 załatwia to wspólna reguła w `edubox-ui.css` w `@media print`, więc wystarcza podpięcie warstwy; `printDoc` albo własna reguła czerni też się liczą. Dekoratory drukują w kolorze – tam `text-white` celowo zostaje białe. |
+| Nowy wygląd | 57 | 0 | 0 | wspólna warstwa edubox-ui.css: spokojne powierzchnie z prawdziwym cieniem zamiast neonowych poświat i pływających bąbli z 2021. Neony wpisane w markup wygasza reguła [class*="shadow-[0_0_"] w tym pliku, więc podpięcie linku wystarcza – klas nie trzeba czyścić z markupu. |
+| „Jak to działa" | 57 | 0 | 0 | info-box blisko góry formularza - konwencja z CLAUDE.md |
+| Wspólna pula | 28 | 0 | 11 | EduBoxCore.executeWithLimitCheck zamiast własnego licznika per-aplikacja |
 
 ## Przepisy
 
-Narzędzia cytujące przepisy (`§`, `art.`, `Dz.U.`): **17**, z tego objętych cotygodniową kontrolą ISAP (`scripts/legal-acts.json` → `npm run legal:check`): **17**.
+Narzędzia cytujące przepisy (`§`, `art.`, `Dz.U.`): **16**, z tego objętych cotygodniową kontrolą ISAP (`scripts/legal-acts.json` → `npm run legal:check`): **16**.
 
 ✅ Każde narzędzie cytujące przepisy jest objęte kontrolą.
 
@@ -55,7 +55,7 @@ Cytowane przez numer tekstu jednolitego lub noweli — pilnowane pod numerem pie
 
 ## Porządki (nie błędy)
 
-Stron z martwymi klasami `shadow-[0_0_…]` w markupie: **44**.
+Stron z martwymi klasami `shadow-[0_0_…]` w markupie: **41**.
 Wygasza je reguła w `edubox-ui.css`, więc wyglądu nie psują – to tylko kod do sprzątnięcia
 przy okazji innych zmian w danym pliku. Nie ma potrzeby robić z tego osobnej akcji.
 
@@ -77,16 +77,14 @@ przy okazji innych zmian w danym pliku. Nie ma potrzeby robić z tego osobnej ak
 | EduTerapia PRO (TUS) | `eduterapia.html` | – | – | ✅ | ✅ | ✅ | ✅ | ✅ | · |
 | EduWizualizator (AAC) | `eduwizualizator.html` | – | ✅ | – | ✅ | ✅ | ✅ | ✅ | · |
 
-### Dokumenty i biurokracja (16)
+### Dokumenty i biurokracja (14)
 
 | Narzędzie | Plik | Kartka A4 | Strumień | Prawdziwy .docx | Czysty wydruk | Nowy wygląd | „Jak to działa" | Wspólna pula | Przepisy |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Asystent Pedagoga (IPET/WWRD) | `asystent-pedagoga.html` | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | – | ✅ ISAP |
 | Kreator Awansu AI | `awans.html` | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | · | ✅ ISAP |
-| EduAwans | `eduawans.html` | – | ✅ | ✅ | ✅ | ✅ | ✅ | · | ✅ ISAP |
 | EduBiurokrata AI | `edubiurokrata.html` | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | · | ✅ ISAP |
 | Baza Druków | `edudruki.html` | – | – | – | ✅ | ✅ | ✅ | · | ✅ ISAP |
-| EduKatalog (lista narzędzi do druku) | `edukatalog.html` | – | – | – | ✅ | ✅ | ✅ | · | · |
 | EduKorektor AI (NAZU) | `edukorektor.html` | – | – | – | ✅ | ✅ | ✅ | ✅ | · |
 | EduNotariusz AI | `edunotariusz.html` | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | · | · |
 | EduOcena AI | `eduocena.html` | – | ✅ | ✅ | ✅ | ✅ | ✅ | · | ✅ ISAP |
@@ -98,12 +96,11 @@ przy okazji innych zmian w danym pliku. Nie ma potrzeby robić z tego osobnej ak
 | EduWpisy PRO (Dziennik) | `eduwpisy.html` | – | ✅ | – | ✅ | ✅ | ✅ | · | ✅ ISAP |
 | EduWycieczka Organizator | `eduwycieczka.html` | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | · | ✅ ISAP |
 
-### Lekcje i zajęcia (22)
+### Lekcje i zajęcia (21)
 
 | Narzędzie | Plik | Kartka A4 | Strumień | Prawdziwy .docx | Czysty wydruk | Nowy wygląd | „Jak to działa" | Wspólna pula | Przepisy |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | EduBystrzak AI | `edubystrzak.html` | – | – | – | ✅ | ✅ | ✅ | · | · |
-| EduDetox AI | `edudetox.html` | – | ✅ | – | ✅ | ✅ | ✅ | – | · |
 | EduEscape PRO | `eduescape.html` | – | ✅ | – | ✅ | ✅ | ✅ | – | · |
 | EduFiszki i Memory AI | `edufiszki.html` | – | – | – | ✅ | ✅ | ✅ | – | · |
 | EduGrupy (Koło Fortuny) | `edugrupy.html` | – | – | – | ✅ | ✅ | ✅ | · | · |
@@ -125,7 +122,7 @@ przy okazji innych zmian w danym pliku. Nie ma potrzeby robić z tego osobnej ak
 | EduBoxPro Studio | `studio.html` | – | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | · |
 | ZanimKlikniesz | `zanimklikniesz.html` | – | – | – | ✅ | ✅ | ✅ | – | · |
 
-### Grafika i materiały (12)
+### Grafika i materiały (11)
 
 | Narzędzie | Plik | Kartka A4 | Strumień | Prawdziwy .docx | Czysty wydruk | Nowy wygląd | „Jak to działa" | Wspólna pula | Przepisy |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -137,7 +134,6 @@ przy okazji innych zmian w danym pliku. Nie ma potrzeby robić z tego osobnej ak
 | EduMalarz AI | `edumalarz.html` | – | – | – | · | ✅ | ✅ | – | · |
 | EduPlakat AI | `eduplakat.html` | – | – | – | · | ✅ | ✅ | ✅ | · |
 | EduPodsumowanie | `edupodsumowanie.html` | – | – | – | ✅ | ✅ | ✅ | ✅ | · |
-| EduStudio AI | `edustudio.html` | – | – | – | · | ✅ | ✅ | ✅ | · |
 | Kreator Ikon PRO | `kreator-ikon.html` | – | – | – | ✅ | ✅ | ✅ | ✅ | · |
 | Magic Color AI | `magiccolor.html` | – | – | – | · | ✅ | ✅ | ✅ | · |
 | EduBoxPro MagicLetters | `magicletters.html` | – | – | – | · | ✅ | ✅ | – | · |

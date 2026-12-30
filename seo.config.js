@@ -45,10 +45,6 @@ module.exports = {
     { path: 'edukacja2025.html' },
     { path: 'edukalendarz.html' },
     { path: 'edukasia.html' },
-    {
-      path: 'edukatalog.html',
-      seoDescription: 'Lista wszystkich narzędzi EduBox z krótkimi opisami, ułożona w kategorie i gotowa do druku albo zapisania w PDF – np. na radę pedagogiczną. Za darmo.',
-    },
     { path: 'edukomiks.html' },
     { path: 'edukorektor.html' },
     { path: 'edulekcja360.html', priority: '0.9' },
@@ -104,7 +100,6 @@ module.exports = {
     { path: 'edusprawdzian.html' },
     { path: 'edusprawozdania.html' },
     { path: 'edustoper.html' },
-    { path: 'edustudio.html' },
     { path: 'edusymbol.html' },
     { path: 'eduterapia.html' },
     { path: 'edutik.html' },
