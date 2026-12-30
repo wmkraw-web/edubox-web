@@ -10,6 +10,8 @@
 
 const fs = require('fs');
 const path = require('path');
+const POLROCZE = require('./wzory-oceny-polroczne.js'); // dodatkowe przykłady ocen i formy {męska|żeńska}
+const { forma } = POLROCZE;
 
 const ROOT = path.resolve(__dirname, '..');
 const UPDATED = '6 października 2026';
@@ -19,6 +21,10 @@ const BASE = 'https://eduboxpro.pl';
 const PAGES = [
   {
     slug: 'ocena-opisowa-przyklady.html',
+    updated: '30 grudnia 2026', updatedIso: '2026-12-30', published: UPDATED_ISO,
+    skroty: ['Piszesz teraz oceny po I półroczu? Tu masz po 11 przykładów dla każdej klasy:', [
+      ['ocena-opisowa-srodroczna-klasa-1-przyklady.html', 'Klasa 1'], ['ocena-opisowa-srodroczna-klasa-2-przyklady.html', 'Klasa 2'],
+      ['ocena-opisowa-srodroczna-klasa-3-przyklady.html', 'Klasa 3'], ['ocena-zachowania-przyklady.html', 'Zachowanie']]],
     title: 'Ocena opisowa – przykłady dla klas 1–3 | EduBox AI',
     description: 'Gotowe przykłady oceny opisowej śródrocznej i rocznej dla klas 1–3: uczeń z bardzo dobrymi wynikami, przeciętnymi i z trudnościami. Zwroty do skopiowania.',
     kicker: 'Wzory i przykłady · Klasy 1–3',
@@ -33,38 +39,38 @@ const PAGES = [
       'Język zrozumiały dla rodzica i dziecka – bez etykiet („leniwy”, „słaby”) i bez żargonu.',
       'Zgodność z wymaganiami edukacyjnymi i zasadami oceniania zapisanymi w statucie Twojej szkoły.'
     ],
-    examplesNote: 'Przykłady są punktem wyjścia – dopasuj je do konkretnego dziecka, a formy (uczeń/uczennica) zmień według potrzeby.',
+    examplesNote: 'Przykłady są punktem wyjścia – wybierz najbliższy, przełącz na chłopca albo dziewczynkę i popraw to, co się nie zgadza. Zostaw tylko to, co naprawdę widzisz u dziecka.',
     examples: [
       {
-        label: 'Przykład 1: uczennica z bardzo dobrymi osiągnięciami',
+        label: 'bardzo dobre wyniki', g: 'k', klasa: 1,
         meta: 'Klasa 1 · ocena śródroczna',
-        text: `Edukacja polonistyczna: Uczennica zna wszystkie wprowadzone litery, sprawnie łączy je w sylaby i wyrazy. Czyta krótkie teksty płynnie i ze zrozumieniem. Chętnie wypowiada się na temat wysłuchanych opowiadań i ilustracji, używając pełnych zdań. Pisze starannie i poprawnie odwzorowuje litery, wyrazy i krótkie zdania.
+        text: `Edukacja polonistyczna: {Uczeń|Uczennica} zna wszystkie wprowadzone litery, sprawnie łączy je w sylaby i wyrazy. Czyta krótkie teksty płynnie i ze zrozumieniem. Chętnie wypowiada się na temat wysłuchanych opowiadań i ilustracji, używając pełnych zdań. Pisze starannie i poprawnie odwzorowuje litery, wyrazy i krótkie zdania.
 Edukacja matematyczna: Sprawnie dodaje i odejmuje w zakresie 10, porównuje liczby i poprawnie używa znaków >, <, =. Samodzielnie rozwiązuje proste zadania z treścią. Rozpoznaje i nazywa podstawowe figury geometryczne.
 Edukacja przyrodnicza i społeczna: Zna charakterystyczne cechy pór roku, rozpoznaje wybrane rośliny i zwierzęta. Zna zasady bezpiecznego zachowania w szkole i na drodze. Chętnie i zgodnie współpracuje w grupie.
 Edukacja plastyczna, techniczna i muzyczna: Prace plastyczne wykonuje starannie i z pomysłem. Sprawnie posługuje się nożyczkami i klejem. Chętnie śpiewa piosenki i rytmicznie porusza się przy muzyce.
-Wychowanie fizyczne: Jest sprawna ruchowo, chętnie uczestniczy w grach i zabawach, przestrzega ustalonych zasad.
-Wskazówki do dalszej pracy: Warto rozwijać zainteresowania czytelnicze uczennicy – codzienne czytanie książek dopasowanych do wieku pomoże jej jeszcze swobodniej wypowiadać się na temat tekstów.`
+Wychowanie fizyczne: Jest {sprawny|sprawna} ruchowo, chętnie uczestniczy w grach i zabawach, przestrzega ustalonych zasad.
+Wskazówki do dalszej pracy: Warto rozwijać zainteresowania czytelnicze {ucznia|uczennicy} – codzienne czytanie książek dopasowanych do wieku pomoże {mu|jej} jeszcze swobodniej wypowiadać się na temat tekstów.`
       },
       {
-        label: 'Przykład 2: uczeń z przeciętnymi wynikami',
+        label: 'przeciętne wyniki, koniec roku', g: 'm', klasa: 2,
         meta: 'Klasa 2 · ocena roczna',
-        text: `Edukacja polonistyczna: W ciągu roku uczeń zrobił wyraźne postępy w czytaniu – czyta coraz płynniej, rozumie krótkie teksty i odpowiada na pytania do nich. Wypowiada się chętnie, choć często krótko. Pisze czytelnie; w pisaniu z pamięci i ze słuchu zdarzają się błędy ortograficzne, nad którymi pracuje.
+        text: `Edukacja polonistyczna: W ciągu roku {uczeń|uczennica} {zrobił|zrobiła} wyraźne postępy w czytaniu – czyta coraz płynniej, rozumie krótkie teksty i odpowiada na pytania do nich. Wypowiada się chętnie, choć często krótko. Pisze czytelnie; w pisaniu z pamięci i ze słuchu zdarzają się błędy ortograficzne, nad którymi pracuje.
 Edukacja matematyczna: Dodaje i odejmuje w zakresie 100, mnoży i dzieli w poznanym zakresie. Zadania tekstowe rozwiązuje z niewielką pomocą. Mierzy długość, waży przedmioty i odczytuje pełne godziny na zegarze.
-Edukacja przyrodnicza i społeczna: Zna wybrane rośliny i zwierzęta różnych środowisk i rozumie potrzebę dbania o przyrodę. Zna prawa i obowiązki ucznia oraz zasady obowiązujące w klasie.
+Edukacja przyrodnicza i społeczna: Zna wybrane rośliny i zwierzęta różnych środowisk i rozumie potrzebę dbania o przyrodę. Zna prawa i obowiązki {ucznia|uczennicy} oraz zasady obowiązujące w klasie.
 Edukacja plastyczna, techniczna i muzyczna: Prace plastyczne wykonuje samodzielnie, czasem w pośpiechu. Chętnie uczestniczy w zajęciach muzycznych i technicznych.
 Edukacja informatyczna: Posługuje się komputerem w podstawowym zakresie, korzysta z prostych programów edukacyjnych.
-Wychowanie fizyczne: Jest aktywny i sprawny ruchowo, szczególnie lubi gry zespołowe.
-Wskazówki do dalszej pracy: Warto ćwiczyć ortografię w formie krótkich gier słownych i dyktand oraz zachęcać ucznia do dłuższych wypowiedzi, np. opowiadania o przeczytanej książce.`
+Wychowanie fizyczne: Jest {aktywny|aktywna} i {sprawny|sprawna} ruchowo, szczególnie lubi gry zespołowe.
+Wskazówki do dalszej pracy: Warto ćwiczyć ortografię w formie krótkich gier słownych i dyktand oraz zachęcać {ucznia|uczennicy} do dłuższych wypowiedzi, np. opowiadania o przeczytanej książce.`
       },
       {
-        label: 'Przykład 3: uczeń z trudnościami w nauce',
+        label: 'trudności w nauce', g: 'm', klasa: 3,
         meta: 'Klasa 3 · ocena śródroczna',
-        text: `Edukacja polonistyczna: Uczeń czyta wolniej niż większość rówieśników, ale systematycznie robi postępy – coraz rzadziej myli podobne litery i chętniej sięga po krótkie teksty. Rozumie polecenia, gdy są podawane krok po kroku. Wspierany pytaniami potrafi opowiedzieć przeczytany fragment. Pisanie wymaga od niego więcej czasu; pracuje nad ortografią i starannością pisma.
-Edukacja matematyczna: Dodaje i odejmuje w zakresie 100, korzystając z pomocy dydaktycznych. Tabliczkę mnożenia opanował częściowo i systematycznie ją utrwala. Najlepiej radzi sobie z zadaniami praktycznymi, np. obliczeniami pieniężnymi i mierzeniem.
-Edukacja przyrodnicza i społeczna: Interesuje się przyrodą i chętnie dzieli się swoimi obserwacjami. Jest koleżeński i pomocny.
+        text: `Edukacja polonistyczna: {Uczeń|Uczennica} czyta wolniej niż większość rówieśników, ale systematycznie robi postępy – coraz rzadziej myli podobne litery i chętniej sięga po krótkie teksty. Rozumie polecenia, gdy są podawane krok po kroku. {Wspierany|Wspierana} pytaniami potrafi opowiedzieć przeczytany fragment. Pisanie wymaga od {niego|niej} więcej czasu; pracuje nad ortografią i starannością pisma.
+Edukacja matematyczna: Dodaje i odejmuje w zakresie 100, korzystając z pomocy dydaktycznych. Tabliczkę mnożenia {opanował|opanowała} częściowo i systematycznie ją utrwala. Najlepiej radzi sobie z zadaniami praktycznymi, np. obliczeniami pieniężnymi i mierzeniem.
+Edukacja przyrodnicza i społeczna: Interesuje się przyrodą i chętnie dzieli się swoimi obserwacjami. Jest {koleżeński|koleżeńska} i {pomocny|pomocna}.
 Edukacja plastyczna, techniczna i muzyczna: Ma duże zdolności manualne – prace techniczne i plastyczne wykonuje starannie i z pomysłem.
 Wychowanie fizyczne: Chętnie uczestniczy w zajęciach ruchowych i stara się przestrzegać zasad gier.
-Wskazówki do dalszej pracy: Warto codziennie czytać z uczniem na głos przez 10–15 minut, utrwalać tabliczkę mnożenia w formie gier i chwalić go za wysiłek – to buduje wiarę we własne możliwości. Pomocna będzie dalsza współpraca z wychowawcą i specjalistami w szkole.`
+Wskazówki do dalszej pracy: Warto codziennie czytać z {uczniem|uczennicą} na głos przez 10–15 minut, utrwalać tabliczkę mnożenia w formie gier i chwalić {go|ją} za wysiłek – to buduje wiarę we własne możliwości. Pomocna będzie dalsza współpraca z wychowawcą i specjalistami w szkole.`
       }
     ],
     phrases: [
@@ -100,7 +106,7 @@ Wskazówki do dalszej pracy: Warto codziennie czytać z uczniem na głos przez 1
         'Zna zasady bezpiecznego korzystania z internetu.'
       ]],
       ['Wychowanie fizyczne', [
-        'Jest sprawny ruchowo i chętnie uczestniczy w grach i zabawach.',
+        'Jest {sprawny|sprawna} ruchowo i chętnie uczestniczy w grach i zabawach.',
         'Przestrzega zasad fair play i bezpieczeństwa podczas zajęć ruchowych.'
       ]],
       ['Wskazówki do dalszej pracy', [
@@ -140,8 +146,9 @@ Wskazówki do dalszej pracy: Warto codziennie czytać z uczniem na głos przez 1
   },
   {
     slug: 'ocena-zachowania-przyklady.html',
+    updated: '30 grudnia 2026', updatedIso: '2026-12-30', published: UPDATED_ISO,
     title: 'Ocena opisowa zachowania klasy 1–3 – przykłady | EduBox AI',
-    description: 'Przykłady opisowej oceny zachowania dla klas 1–3: uczennica wzorowa, uczeń z trudnością w przestrzeganiu zasad i dziecko nieśmiałe. Gotowe zwroty do skopiowania.',
+    description: '11 przykładów opisowej oceny zachowania dla klas 1–3, w wersji dla chłopca i dziewczynki: wzorowe zachowanie, dziecko żywe, ciche, po poprawie. Zwroty do skopiowania.',
     kicker: 'Wzory i przykłady · Klasy 1–3',
     h1: 'Ocena opisowa zachowania w klasach 1–3 – przykłady',
     short: 'W klasach 1–3 śródroczna i roczna ocena zachowania jest oceną opisową. Od 1 września 2026 r. obowiązuje nowa lista podstawowych obszarów oceny zachowania – m.in. odpowiedzialność za własny rozwój, przestrzeganie norm społecznych i zaangażowanie w życie klasy, szkoły i wspólnoty lokalnej. Najważniejsza zasada się nie zmienia: opisuj zachowania, a nie oceniaj dziecka jako osoby.',
@@ -158,34 +165,34 @@ Wskazówki do dalszej pracy: Warto codziennie czytać z uczniem na głos przez 1
       'Wykazywanie się szacunkiem dla własnego narodu i ojczyzny oraz tradycji i kultury innych narodów.',
       'Szczegółowe kryteria i sposób oceniania określa statut szkoły – w klasach 1–3 opisz te obszary językiem zrozumiałym dla rodzica i odpowiednio do wieku dziecka.'
     ],
-    examplesNote: 'Przykłady są punktem wyjścia – opisz konkretne zachowania konkretnego dziecka. Nie wpisuj informacji o diagnozach, zdrowiu ani sytuacji rodzinnej.',
+    examplesNote: 'Wybierz przykład, przełącz na chłopca albo dziewczynkę i popraw to, co się nie zgadza. Opisz konkretne zachowania konkretnego dziecka. Nie wpisuj informacji o diagnozach, zdrowiu ani sytuacji rodzinnej.',
     examples: [
       {
-        label: 'Przykład 1: uczennica o wzorowym zachowaniu',
+        label: 'wzorowe zachowanie', g: 'k', klasa: 1,
         meta: 'Klasa 1 · ocena śródroczna',
-        text: 'Uczennica bardzo sumiennie wywiązuje się z obowiązków ucznia – jest zawsze przygotowana do zajęć, starannie wykonuje zadania i dba o swoje przybory. Jest koleżeńska, życzliwa i chętnie pomaga innym. Zna i przestrzega zasad obowiązujących w klasie i szkole. Odnosi się z szacunkiem do dorosłych i rówieśników, używa zwrotów grzecznościowych. Dba o bezpieczeństwo swoje i innych. Chętnie angażuje się w życie klasy, np. w przygotowanie uroczystości.'
+        text: '{Uczeń|Uczennica} bardzo sumiennie wywiązuje się z obowiązków ucznia – jest zawsze {przygotowany|przygotowana} do zajęć, starannie wykonuje zadania i dba o swoje przybory. Jest {koleżeński|koleżeńska}, {życzliwy|życzliwa} i chętnie pomaga innym. Zna i przestrzega zasad obowiązujących w klasie i szkole. Odnosi się z szacunkiem do dorosłych i rówieśników, używa zwrotów grzecznościowych. Dba o bezpieczeństwo swoje i innych. Chętnie angażuje się w życie klasy, np. w przygotowanie uroczystości.'
       },
       {
-        label: 'Przykład 2: uczeń, któremu trudno przestrzegać zasad',
+        label: 'trudności z przestrzeganiem zasad', g: 'm', klasa: 2,
         meta: 'Klasa 2 · ocena śródroczna',
-        text: `Uczeń jest pogodny, pomysłowy i chętnie bawi się z rówieśnikami. Zna zasady obowiązujące w klasie, ale nie zawsze ich przestrzega – zdarza mu się przeszkadzać podczas zajęć i wchodzić innym w słowo. W sytuacjach konfliktowych reaguje impulsywnie; z pomocą nauczyciela potrafi przeprosić i naprawić sytuację. Coraz częściej sam pamięta o ustalonych umowach, co jest wyraźnym postępem.
-Wskazówki: Warto chwalić ucznia za każdą sytuację, w której zachował spokój i zaczekał na swoją kolej, oraz wspólnie z rodzicami ustalić proste, konsekwentne zasady.`
+        text: `{Uczeń|Uczennica} jest {pogodny|pogodna}, {pomysłowy|pomysłowa} i chętnie bawi się z rówieśnikami. Zna zasady obowiązujące w klasie, ale nie zawsze ich przestrzega – zdarza {mu się|jej się} przeszkadzać podczas zajęć i wchodzić innym w słowo. W sytuacjach konfliktowych reaguje impulsywnie; z pomocą nauczyciela potrafi przeprosić i naprawić sytuację. Coraz częściej sam{|a} pamięta o ustalonych umowach, co jest wyraźnym postępem.
+Wskazówki: Warto chwalić {ucznia|uczennicy} za każdą sytuację, w której {zachował|zachowała} spokój i {zaczekał|zaczekała} na swoją kolej, oraz wspólnie z rodzicami ustalić proste, konsekwentne zasady.`
       },
       {
-        label: 'Przykład 3: uczennica nieśmiała',
+        label: 'dziecko nieśmiałe', g: 'k', klasa: 3,
         meta: 'Klasa 3 · ocena roczna',
-        text: 'Uczennica jest spokojna, kulturalna i życzliwa wobec innych. Sumiennie wywiązuje się z obowiązków szkolnych i zawsze jest przygotowana do zajęć. Na forum klasy rzadko zabiera głos, ale w pracy w parach i w małych grupach chętnie współpracuje i dzieli się pomysłami. W ciągu roku stała się odważniejsza w kontaktach z rówieśnikami. Przestrzega zasad bezpieczeństwa i dba o porządek wokół siebie.'
+        text: '{Uczeń|Uczennica} jest {spokojny|spokojna}, {kulturalny|kulturalna} i {życzliwy|życzliwa} wobec innych. Sumiennie wywiązuje się z obowiązków szkolnych i zawsze jest {przygotowany|przygotowana} do zajęć. Na forum klasy rzadko zabiera głos, ale w pracy w parach i w małych grupach chętnie współpracuje i dzieli się pomysłami. W ciągu roku {stał się|stała się} {odważniejszy|odważniejsza} w kontaktach z rówieśnikami. Przestrzega zasad bezpieczeństwa i dba o porządek wokół siebie.'
       }
     ],
     phrases: [
       ['Obowiązki ucznia', [
         'Sumiennie wywiązuje się z obowiązków ucznia.',
-        'Jest zawsze przygotowany do zajęć i dba o swoje przybory.',
+        'Jest zawsze {przygotowany|przygotowana} do zajęć i dba o swoje przybory.',
         'Potrzebuje przypominania o przygotowaniu do zajęć.',
         'Starannie i samodzielnie wykonuje powierzone zadania.'
       ]],
       ['Szacunek, współpraca i relacje', [
-        'Jest koleżeński, życzliwy i chętnie pomaga innym.',
+        'Jest {koleżeński|koleżeńska}, {życzliwy|życzliwa} i chętnie pomaga innym.',
         'Zgodnie współpracuje w grupie i szanuje zdanie innych.',
         'Uczy się rozwiązywać konflikty bez kłótni – z pomocą dorosłego.',
         'Odnosi się z szacunkiem do rówieśników, nauczycieli i pracowników szkoły.',
@@ -1287,9 +1294,11 @@ Prosimy o ocenę możliwości ucznia oraz o wskazanie form pracy z uczniem zdoln
 // ---------------------------------------------------------------------------------------------
 const NOWE = { updated: '16 listopada 2026', updatedIso: '2026-11-16' };
 
+const NOWE30 = { updated: '30 grudnia 2026', updatedIso: '2026-12-30' };
+
 const OCENA_SR = {
   kicker: 'Wzory i przykłady · Klasy 1–3 · I półrocze',
-  examplesNote: 'Przykłady są punktem wyjścia – dopasuj je do konkretnego dziecka, a formy (uczeń/uczennica) zmień według potrzeby. Imię wpisz dopiero w dzienniku.',
+  examplesNote: 'Wybierz przykład najbliższy Twojemu uczniowi, przełącz na chłopca albo dziewczynkę i popraw to, co się nie zgadza. Zostaw tylko to, co naprawdę widzisz u dziecka.',
   mistakes: [
     'Ta sama ocena dla kilkorga dzieci z podmienionym imieniem – rodzice porównują i szybko to widzą.',
     'Ocena roczna w przebraniu: po I półroczu opisz, gdzie dziecko jest teraz i nad czym pracować do czerwca.',
@@ -1308,9 +1317,9 @@ const OCENA_SR = {
     ['Rozporządzenie w sprawie oceniania, klasyfikowania i promowania uczniów i słuchaczy w szkołach publicznych (tekst jedn. Dz.U. 2023 poz. 2572 ze zm.)', 'https://isap.sejm.gov.pl/isap.nsf/DocDetails.xsp?id=WDU20230002572']
   ],
   extraLink: { url: 'ocena-opisowa-przyklady.html', text: 'Zobacz też: ocena opisowa roczna i ogólne zasady dla klas 1–3 →' },
-  tool: (campaign) => ({
+  tool: (campaign, klasa) => ({
     name: 'EduOcena AI',
-    url: 'eduocena.html',
+    url: `eduocena.html?klasa=${klasa}&okres=srodroczna`,
     campaign,
     text: 'Wybierz klasę i ocenę śródroczną, zaznacz z list poziom ucznia w kolejnych edukacjach i dopisz własne obserwacje. AI złoży z tego spójny, życzliwy tekst, który poprawisz na kartce i skopiujesz do dziennika. Za darmo, bez rejestracji; imię zostaje w Twojej przeglądarce.'
   })
@@ -1319,9 +1328,10 @@ const OCENA_SR = {
 PAGES.push(
   {
     slug: 'ocena-opisowa-srodroczna-klasa-1-przyklady.html',
-    ...NOWE,
+    ...NOWE30,
+    published: NOWE.updatedIso,
     title: 'Ocena opisowa śródroczna klasa 1 – gotowe przykłady | EduBox AI',
-    description: 'Ocena opisowa śródroczna w klasie 1: trzy pełne przykłady (bardzo dobre wyniki, przeciętne, trudności), zwroty do skopiowania i wskazówki dla rodziców po I półroczu.',
+    description: 'Ocena opisowa śródroczna w klasie 1: 11 gotowych przykładów w wersji dla chłopca i dziewczynki, także krótkie. Zwroty do skopiowania i wskazówki dla rodziców.',
     kicker: OCENA_SR.kicker,
     h1: 'Ocena opisowa śródroczna w klasie 1 – przykłady po I półroczu',
     short: 'Pierwsza ocena opisowa w życiu dziecka ma przede wszystkim uspokoić i ukierunkować: pokazać rodzicom, co dziecko już umie po kilku miesiącach szkoły, jak się w niej odnajduje i co ćwiczyć do czerwca. W klasie 1 ważne są nie tylko litery i liczenie, ale też to, jak dziecko pracuje: czy słucha poleceń, kończy zadania, współpracuje. W roku szkolnym 2026/2027 klasa 1 uczy się według nowej podstawy programowej, dlatego w przykładach używamy nazw: edukacja językowa, matematyczna, przyrodnicza, społeczna, artystyczna, techniczna i informatyczna oraz wychowanie fizyczne.',
@@ -1337,42 +1347,42 @@ PAGES.push(
     examplesNote: OCENA_SR.examplesNote,
     examples: [
       {
-        label: 'Przykład 1: uczennica z bardzo dobrymi osiągnięciami',
+        label: 'bardzo dobre wyniki', g: 'k', klasa: 1,
         meta: 'Klasa 1 · ocena śródroczna',
-        text: `Uczennica bardzo dobrze odnalazła się w szkole. Zna zasady obowiązujące w klasie i ich przestrzega, chętnie podejmuje nowe zadania.
+        text: `{Uczeń|Uczennica} bardzo dobrze {odnalazł|odnalazła} się w szkole. Zna zasady obowiązujące w klasie i ich przestrzega, chętnie podejmuje nowe zadania.
 Edukacja językowa: Zna wszystkie wprowadzone litery, czyta wyrazy i krótkie zdania płynnie i ze zrozumieniem. Uważnie słucha czytanych tekstów i trafnie odpowiada na pytania. Wypowiada się pełnymi zdaniami, ma bogate słownictwo. Pisze starannie, mieści się w liniaturze, poprawnie łączy litery.
 Edukacja matematyczna: Sprawnie liczy, dodaje i odejmuje w zakresie 10, także w pamięci. Porównuje liczby i poprawnie stosuje znaki >, <, =. Samodzielnie rozwiązuje proste zadania z treścią i potrafi wyjaśnić swój sposób liczenia.
 Edukacja przyrodnicza i społeczna: Z ciekawością obserwuje przyrodę, zna zmiany zachodzące jesienią i zimą. Zgodnie pracuje w parze i w grupie, pomaga innym.
 Edukacja artystyczna, techniczna i informatyczna: Prace plastyczne wykonuje starannie i pomysłowo, chętnie śpiewa. Sprawnie posługuje się nożyczkami i klejem, bezpiecznie korzysta z urządzeń na zajęciach.
-Wychowanie fizyczne: Jest sprawna ruchowo, chętnie uczestniczy w zabawach i przestrzega ich zasad.
-Wskazówki na II półrocze: Warto podsuwać uczennicy książki do samodzielnego czytania i zachęcać, by opowiadała, co przeczytała. Można też proponować jej zagadki i gry logiczne.`
+Wychowanie fizyczne: Jest {sprawny|sprawna} ruchowo, chętnie uczestniczy w zabawach i przestrzega ich zasad.
+Wskazówki na II półrocze: Warto podsuwać {uczniowi|uczennicy} książki do samodzielnego czytania i zachęcać, by opowiadała, co {przeczytał|przeczytała}. Można też proponować {mu|jej} zagadki i gry logiczne.`
       },
       {
-        label: 'Przykład 2: uczeń z przeciętnymi wynikami',
+        label: 'przeciętne wyniki', g: 'm', klasa: 1,
         meta: 'Klasa 1 · ocena śródroczna',
-        text: `Uczeń dobrze czuje się w klasie i ma kolegów. Zna zasady, czasem trzeba mu o nich przypomnieć.
+        text: `{Uczeń|Uczennica} dobrze czuje się w klasie i ma kolegów. Zna zasady, czasem trzeba {mu o|jej o} nich przypomnieć.
 Edukacja językowa: Rozpoznaje większość poznanych liter, czasem myli te o podobnym kształcie. Czyta sylabami krótkie wyrazy; dłuższe wyrazy i zdania czyta z pomocą. Chętnie opowiada o swoich przeżyciach, zwykle krótkimi zdaniami. Pisze po śladzie poprawnie, w samodzielnym pisaniu nie zawsze mieści się w liniaturze.
-Edukacja matematyczna: Liczy do 10 i dodaje na konkretach (palce, liczmany). Odejmowanie sprawia mu jeszcze trudność. Proste zadania z treścią rozwiązuje z pomocą nauczyciela.
+Edukacja matematyczna: Liczy do 10 i dodaje na konkretach (palce, liczmany). Odejmowanie sprawia {mu jeszcze|jej jeszcze} trudność. Proste zadania z treścią rozwiązuje z pomocą nauczyciela.
 Edukacja przyrodnicza i społeczna: Interesuje się zwierzętami i chętnie o nich mówi. W zabawie jest zgodny, uczy się czekać na swoją kolej.
 Edukacja artystyczna, techniczna i informatyczna: Lubi zajęcia plastyczne i muzyczne, prace wykonuje szybko, nie zawsze je kończy. Chętnie pracuje przy komputerze.
-Wychowanie fizyczne: Jest aktywny i sprawny, szczególnie lubi gry z piłką.
-Wskazówki na II półrocze: Warto codziennie przez 10 minut czytać z uczniem sylabami i wyrazami, utrwalać litery w zabawie (układanki, plastelina) oraz ćwiczyć odejmowanie na przedmiotach codziennego użytku.`
+Wychowanie fizyczne: Jest {aktywny|aktywna} i {sprawny|sprawna}, szczególnie lubi gry z piłką.
+Wskazówki na II półrocze: Warto codziennie przez 10 minut czytać z {uczniem|uczennicą} sylabami i wyrazami, utrwalać litery w zabawie (układanki, plastelina) oraz ćwiczyć odejmowanie na przedmiotach codziennego użytku.`
       },
       {
-        label: 'Przykład 3: uczeń z trudnościami',
+        label: 'trudności w nauce', g: 'm', klasa: 1,
         meta: 'Klasa 1 · ocena śródroczna',
-        text: `Uczeń stopniowo przyzwyczaja się do szkolnego rytmu. Jest pogodny i lubiany. Najlepiej pracuje, gdy polecenie jest krótkie i pokazane na przykładzie.
-Edukacja językowa: Rozpoznaje część poznanych liter i wciąż je utrwala. Z pomocą nauczyciela łączy litery w proste sylaby. Uważnie słucha czytanych bajek i potrafi powiedzieć, o kim była historia. Mówi chętnie, zwłaszcza o tym, co go interesuje. Pisanie po śladzie wymaga jeszcze ćwiczeń – szybko męczy mu się ręka.
+        text: `{Uczeń|Uczennica} stopniowo przyzwyczaja się do szkolnego rytmu. Jest {pogodny|pogodna} i {lubiany|lubiana}. Najlepiej pracuje, gdy polecenie jest krótkie i pokazane na przykładzie.
+Edukacja językowa: Rozpoznaje część poznanych liter i wciąż je utrwala. Z pomocą nauczyciela łączy litery w proste sylaby. Uważnie słucha czytanych bajek i potrafi powiedzieć, o kim była historia. Mówi chętnie, zwłaszcza o tym, co {go|ją} interesuje. Pisanie po śladzie wymaga jeszcze ćwiczeń – szybko męczy {mu się|jej się} ręka.
 Edukacja matematyczna: Liczy przedmioty do 10. Dodaje w zakresie 5 z użyciem liczmanów. Rozpoznaje podstawowe figury geometryczne.
 Edukacja przyrodnicza i społeczna: Lubi zajęcia w terenie i obserwacje przyrody. Uczy się pracy w grupie i przestrzegania ustalonych zasad.
 Edukacja artystyczna, techniczna i informatyczna: Chętnie śpiewa i uczestniczy w zabawach przy muzyce. Prace plastyczne wykonuje po swojemu, z zaangażowaniem.
-Wychowanie fizyczne: Jest sprawny ruchowo i bardzo lubi zajęcia na sali.
-Wskazówki na II półrocze: Warto codziennie, krótko i w formie zabawy, utrwalać litery (np. szukanie liter na szyldach i w książeczkach), ćwiczyć dłoń przez lepienie, wycinanie i rysowanie oraz liczyć z dzieckiem przy codziennych czynnościach. Chwalenie za wysiłek pomoże mu uwierzyć we własne możliwości. Szkoła będzie nadal wspierać ucznia na zajęciach.`
+Wychowanie fizyczne: Jest {sprawny|sprawna} ruchowo i bardzo lubi zajęcia na sali.
+Wskazówki na II półrocze: Warto codziennie, krótko i w formie zabawy, utrwalać litery (np. szukanie liter na szyldach i w książeczkach), ćwiczyć dłoń przez lepienie, wycinanie i rysowanie oraz liczyć z dzieckiem przy codziennych czynnościach. Chwalenie za wysiłek pomoże {mu uwierzyć|jej uwierzyć} we własne możliwości. Szkoła będzie nadal wspierać {ucznia|uczennicy} na zajęciach.`
       }
     ],
     phrases: [
       ['Adaptacja i sposób pracy', [
-        'Bardzo dobrze odnalazł się w szkole i zna zasady obowiązujące w klasie.',
+        'Bardzo dobrze {odnalazł|odnalazła} się w szkole i zna zasady obowiązujące w klasie.',
         'Stopniowo przyzwyczaja się do szkolnego rytmu dnia.',
         'Pracuje w skupieniu i kończy rozpoczęte zadania.',
         'Najlepiej pracuje, gdy polecenie jest krótkie i pokazane na przykładzie.'
@@ -1404,13 +1414,14 @@ Wskazówki na II półrocze: Warto codziennie, krótko i w formie zabawy, utrwal
     ],
     legal: OCENA_SR.legal,
     extraLink: OCENA_SR.extraLink,
-    tool: OCENA_SR.tool('ocena-srodroczna-klasa-1')
+    tool: OCENA_SR.tool('ocena-srodroczna-klasa-1', 1)
   },
   {
     slug: 'ocena-opisowa-srodroczna-klasa-2-przyklady.html',
-    ...NOWE,
+    ...NOWE30,
+    published: NOWE.updatedIso,
     title: 'Ocena opisowa śródroczna klasa 2 – gotowe przykłady | EduBox AI',
-    description: 'Ocena opisowa śródroczna w klasie 2: trzy pełne przykłady (bardzo dobre wyniki, przeciętne, trudności), zwroty do skopiowania i wskazówki dla rodziców po I półroczu.',
+    description: 'Ocena opisowa śródroczna w klasie 2: 11 gotowych przykładów w wersji dla chłopca i dziewczynki, także krótkie. Zwroty do skopiowania i wskazówki dla rodziców.',
     kicker: OCENA_SR.kicker,
     h1: 'Ocena opisowa śródroczna w klasie 2 – przykłady po I półroczu',
     short: 'W klasie 2 ocena śródroczna pokazuje, jak dziecko rozwinęło umiejętności z pierwszej klasy: czy czyta płynniej i ze zrozumieniem, jak radzi sobie z pisaniem z pamięci, liczeniem w zakresie 100 i początkami mnożenia. To także moment, w którym warto nazwać pierwsze utrwalone trudności i podać rodzicom proste sposoby pracy w domu. W roku szkolnym 2026/2027 klasa 2 uczy się jeszcze według dotychczasowej podstawy programowej, stąd nazwy edukacji: polonistyczna, matematyczna, przyrodnicza, społeczna, plastyczna, techniczna, muzyczna, informatyczna i wychowanie fizyczne.',
@@ -1426,37 +1437,37 @@ Wskazówki na II półrocze: Warto codziennie, krótko i w formie zabawy, utrwal
     examplesNote: OCENA_SR.examplesNote,
     examples: [
       {
-        label: 'Przykład 1: uczeń z bardzo dobrymi osiągnięciami',
+        label: 'bardzo dobre wyniki', g: 'm', klasa: 2,
         meta: 'Klasa 2 · ocena śródroczna',
-        text: `Edukacja polonistyczna: Uczeń czyta płynnie, z właściwą intonacją, i rozumie przeczytany tekst. Samodzielnie wyszukuje w nim potrzebne informacje. Wypowiada się rozwiniętymi zdaniami, logicznie i na temat. Pisze starannie; w pisaniu z pamięci i ze słuchu stosuje poznane zasady ortograficzne. Samodzielnie układa i zapisuje kilkuzdaniową wypowiedź.
+        text: `Edukacja polonistyczna: {Uczeń|Uczennica} czyta płynnie, z właściwą intonacją, i rozumie przeczytany tekst. Samodzielnie wyszukuje w nim potrzebne informacje. Wypowiada się rozwiniętymi zdaniami, logicznie i na temat. Pisze starannie; w pisaniu z pamięci i ze słuchu stosuje poznane zasady ortograficzne. Samodzielnie układa i zapisuje kilkuzdaniową wypowiedź.
 Edukacja matematyczna: Sprawnie dodaje i odejmuje w zakresie 100, także z przekroczeniem progu dziesiątkowego. Rozumie mnożenie jako dodawanie jednakowych składników i mnoży w poznanym zakresie. Samodzielnie rozwiązuje zadania z treścią. Odczytuje godziny na zegarze i posługuje się kalendarzem.
-Edukacja przyrodnicza i społeczna: Ma dużą wiedzę o roślinach i zwierzętach, chętnie dzieli się nią z klasą. Jest koleżeński, potrafi współpracować i słuchać innych.
+Edukacja przyrodnicza i społeczna: Ma dużą wiedzę o roślinach i zwierzętach, chętnie dzieli się nią z klasą. Jest {koleżeński|koleżeńska}, potrafi współpracować i słuchać innych.
 Edukacja plastyczna, techniczna i muzyczna: Prace wykonuje starannie, z dbałością o szczegóły. Chętnie śpiewa i gra na instrumentach perkusyjnych.
 Edukacja informatyczna: Sprawnie posługuje się komputerem i zna zasady bezpiecznej pracy.
-Wychowanie fizyczne: Jest sprawny i zaangażowany, przestrzega zasad gier.
-Wskazówki na II półrocze: Warto zachęcać ucznia do czytania dłuższych książek i do zapisywania własnych opowiadań. Dobrym wyzwaniem będą zadania matematyczne wymagające kilku kroków.`
+Wychowanie fizyczne: Jest {sprawny|sprawna} i {zaangażowany|zaangażowana}, przestrzega zasad gier.
+Wskazówki na II półrocze: Warto zachęcać {ucznia|uczennicy} do czytania dłuższych książek i do zapisywania własnych opowiadań. Dobrym wyzwaniem będą zadania matematyczne wymagające kilku kroków.`
       },
       {
-        label: 'Przykład 2: uczennica z przeciętnymi wynikami',
+        label: 'przeciętne wyniki', g: 'k', klasa: 2,
         meta: 'Klasa 2 · ocena śródroczna',
-        text: `Edukacja polonistyczna: Uczennica czyta poprawnie, w wolnym tempie; krótkie teksty rozumie i odpowiada na pytania do nich. Wypowiada się chętnie, najczęściej krótkimi zdaniami. Przepisuje bezbłędnie, w pisaniu z pamięci i ze słuchu popełnia błędy – pracuje nad zasadami pisowni „ó”, „rz” i wielkiej litery. Pismo jest czytelne.
+        text: `Edukacja polonistyczna: {Uczeń|Uczennica} czyta poprawnie, w wolnym tempie; krótkie teksty rozumie i odpowiada na pytania do nich. Wypowiada się chętnie, najczęściej krótkimi zdaniami. Przepisuje bezbłędnie, w pisaniu z pamięci i ze słuchu popełnia błędy – pracuje nad zasadami pisowni „ó”, „rz” i wielkiej litery. Pismo jest czytelne.
 Edukacja matematyczna: Dodaje i odejmuje w zakresie 100 bez przekroczenia progu; przy przekraczaniu progu dziesiątkowego korzysta z pomocy. Poznaje mnożenie i wykonuje je na konkretach. Proste zadania z treścią rozwiązuje samodzielnie, trudniejsze z pomocą. Odczytuje pełne godziny na zegarze.
-Edukacja przyrodnicza i społeczna: Z zainteresowaniem uczestniczy w zajęciach o przyrodzie. Jest życzliwa wobec koleżanek i kolegów, chętnie pracuje w parze.
+Edukacja przyrodnicza i społeczna: Z zainteresowaniem uczestniczy w zajęciach o przyrodzie. Jest {życzliwy|życzliwa} wobec koleżanek i kolegów, chętnie pracuje w parze.
 Edukacja plastyczna, techniczna i muzyczna: Lubi zajęcia plastyczne, prace wykonuje pomysłowo. Chętnie śpiewa w grupie.
 Edukacja informatyczna: Posługuje się komputerem w podstawowym zakresie.
 Wychowanie fizyczne: Chętnie uczestniczy w zajęciach ruchowych.
 Wskazówki na II półrocze: Warto codziennie czytać na głos przez 10–15 minut, ćwiczyć ortografię w krótkich dyktandach i grach słownych oraz utrwalać liczenie z przekroczeniem progu dziesiątkowego, np. przy grach planszowych i zakupach.`
       },
       {
-        label: 'Przykład 3: uczeń z trudnościami',
+        label: 'trudności w nauce', g: 'm', klasa: 2,
         meta: 'Klasa 2 · ocena śródroczna',
-        text: `Edukacja polonistyczna: Uczeń czyta sylabami, wolno; od września robi postępy – rzadziej myli litery i chętniej podejmuje próby czytania. Tekst czytany przez nauczyciela rozumie dobrze i potrafi go opowiedzieć z pomocą pytań. Przepisuje poprawnie krótkie zdania; pisanie z pamięci sprawia mu trudność – opuszcza litery i końcówki wyrazów. Potrzebuje więcej czasu na pracę pisemną.
+        text: `Edukacja polonistyczna: {Uczeń|Uczennica} czyta sylabami, wolno; od września robi postępy – rzadziej myli litery i chętniej podejmuje próby czytania. Tekst czytany przez nauczyciela rozumie dobrze i potrafi go opowiedzieć z pomocą pytań. Przepisuje poprawnie krótkie zdania; pisanie z pamięci sprawia {mu trudność|jej trudność} – opuszcza litery i końcówki wyrazów. Potrzebuje więcej czasu na pracę pisemną.
 Edukacja matematyczna: Dodaje i odejmuje w zakresie 20, w zakresie 100 liczy z użyciem pomocy (liczydło, oś liczbowa). Mnożenie poznaje na konkretach. Zadania z treścią rozwiązuje, gdy zostaną odczytane na głos i rozrysowane. Dobrze radzi sobie z mierzeniem i zadaniami praktycznymi.
-Edukacja przyrodnicza i społeczna: Lubi zajęcia przyrodnicze i doświadczenia. Jest uczynny i lubiany w klasie.
+Edukacja przyrodnicza i społeczna: Lubi zajęcia przyrodnicze i doświadczenia. Jest {uczynny|uczynna} i {lubiany|lubiana} w klasie.
 Edukacja plastyczna, techniczna i muzyczna: Ma zdolności manualne, prace techniczne wykonuje starannie.
 Edukacja informatyczna: Chętnie i sprawnie pracuje przy komputerze.
-Wychowanie fizyczne: Jest bardzo sprawny ruchowo, odnosi sukcesy w grach zespołowych.
-Wskazówki na II półrocze: Warto codziennie czytać z uczniem na zmianę (zdanie dziecko, zdanie dorosły), układać wyrazy z rozsypanek literowych i liczyć na konkretach. Pomocne będzie chwalenie za każdy postęp. Uczeń nadal będzie korzystał ze wsparcia w szkole.`
+Wychowanie fizyczne: Jest bardzo {sprawny|sprawna} ruchowo, odnosi sukcesy w grach zespołowych.
+Wskazówki na II półrocze: Warto codziennie czytać z {uczniem|uczennicą} na zmianę (zdanie dziecko, zdanie dorosły), układać wyrazy z rozsypanek literowych i liczyć na konkretach. Pomocne będzie chwalenie za każdy postęp. {Uczeń|Uczennica} nadal będzie {korzystał|korzystała} ze wsparcia w szkole.`
       }
     ],
     phrases: [
@@ -1492,13 +1503,14 @@ Wskazówki na II półrocze: Warto codziennie czytać z uczniem na zmianę (zdan
     ],
     legal: OCENA_SR.legal,
     extraLink: OCENA_SR.extraLink,
-    tool: OCENA_SR.tool('ocena-srodroczna-klasa-2')
+    tool: OCENA_SR.tool('ocena-srodroczna-klasa-2', 2)
   },
   {
     slug: 'ocena-opisowa-srodroczna-klasa-3-przyklady.html',
-    ...NOWE,
+    ...NOWE30,
+    published: NOWE.updatedIso,
     title: 'Ocena opisowa śródroczna klasa 3 – gotowe przykłady | EduBox AI',
-    description: 'Ocena opisowa śródroczna w klasie 3: trzy pełne przykłady (bardzo dobre wyniki, przeciętne, trudności), zwroty do skopiowania i wskazówki przed przejściem do klasy 4.',
+    description: 'Ocena opisowa śródroczna w klasie 3: 11 gotowych przykładów w wersji dla chłopca i dziewczynki, także krótkie. Zwroty do skopiowania i wskazówki przed klasą 4.',
     kicker: OCENA_SR.kicker,
     h1: 'Ocena opisowa śródroczna w klasie 3 – przykłady po I półroczu',
     short: 'Ocena śródroczna w klasie 3 to ostatni moment, żeby spokojnie powiedzieć rodzicom, co warto dopracować przed klasą 4: czytanie ze zrozumieniem dłuższych tekstów, samodzielne pisanie, tabliczkę mnożenia, zadania złożone i organizację własnej pracy. Dobra ocena pokazuje postęp, nazywa trudności bez straszenia i daje konkretny plan na II półrocze. W roku szkolnym 2026/2027 klasa 3 uczy się według dotychczasowej podstawy programowej, stąd nazwy edukacji: polonistyczna, matematyczna, przyrodnicza, społeczna, plastyczna, techniczna, muzyczna, informatyczna i wychowanie fizyczne.',
@@ -1514,37 +1526,37 @@ Wskazówki na II półrocze: Warto codziennie czytać z uczniem na zmianę (zdan
     examplesNote: OCENA_SR.examplesNote,
     examples: [
       {
-        label: 'Przykład 1: uczennica z bardzo dobrymi osiągnięciami',
+        label: 'bardzo dobre wyniki', g: 'k', klasa: 3,
         meta: 'Klasa 3 · ocena śródroczna',
-        text: `Edukacja polonistyczna: Uczennica czyta płynnie i wyraziście, rozumie dłuższe teksty i samodzielnie wyszukuje w nich informacje. Chętnie czyta lektury i książki spoza listy. Jej wypowiedzi ustne są rozbudowane i uporządkowane. Samodzielnie pisze opowiadania, opisy i listy, dbając o poprawność ortograficzną i interpunkcyjną. Zna poznane części mowy.
+        text: `Edukacja polonistyczna: {Uczeń|Uczennica} czyta płynnie i wyraziście, rozumie dłuższe teksty i samodzielnie wyszukuje w nich informacje. Chętnie czyta lektury i książki spoza listy. {Jego|Jej} wypowiedzi ustne są rozbudowane i uporządkowane. Samodzielnie pisze opowiadania, opisy i listy, dbając o poprawność ortograficzną i interpunkcyjną. Zna poznane części mowy.
 Edukacja matematyczna: Biegle zna tabliczkę mnożenia i sprawnie dzieli. Wykonuje obliczenia w pamięci i pisemnie w poznanym zakresie. Samodzielnie rozwiązuje zadania złożone i potrafi ułożyć własne. Sprawnie wykonuje obliczenia zegarowe, kalendarzowe i pieniężne.
-Edukacja przyrodnicza i społeczna: Ma szeroką wiedzę o przyrodzie, korzysta z atlasów i encyklopedii. Jest odpowiedzialna, chętnie podejmuje dodatkowe zadania i pomaga innym.
+Edukacja przyrodnicza i społeczna: Ma szeroką wiedzę o przyrodzie, korzysta z atlasów i encyklopedii. Jest {odpowiedzialny|odpowiedzialna}, chętnie podejmuje dodatkowe zadania i pomaga innym.
 Edukacja plastyczna, techniczna i muzyczna: Prace wykonuje starannie i twórczo. Chętnie śpiewa i gra na instrumentach.
 Edukacja informatyczna: Sprawnie korzysta z poznanych programów i zna zasady bezpieczeństwa w internecie.
-Wychowanie fizyczne: Jest sprawna, zaangażowana i przestrzega zasad fair play.
-Wskazówki na II półrocze: Warto rozwijać zainteresowania uczennicy przez udział w konkursach i samodzielne projekty. Dobrym przygotowaniem do klasy 4 będzie sporządzanie krótkich notatek z przeczytanych tekstów.`
+Wychowanie fizyczne: Jest {sprawny|sprawna}, {zaangażowany|zaangażowana} i przestrzega zasad fair play.
+Wskazówki na II półrocze: Warto rozwijać zainteresowania {ucznia|uczennicy} przez udział w konkursach i samodzielne projekty. Dobrym przygotowaniem do klasy 4 będzie sporządzanie krótkich notatek z przeczytanych tekstów.`
       },
       {
-        label: 'Przykład 2: uczeń z przeciętnymi wynikami',
+        label: 'przeciętne wyniki', g: 'm', klasa: 3,
         meta: 'Klasa 3 · ocena śródroczna',
-        text: `Edukacja polonistyczna: Uczeń czyta poprawnie i w dobrym tempie; krótsze teksty rozumie, w dłuższych potrzebuje pytań pomocniczych, by wskazać najważniejsze informacje. Wypowiada się chętnie. Samodzielne prace pisemne są krótkie; zna zasady ortograficzne, ale nie zawsze stosuje je w praktyce. Pismo jest czytelne.
+        text: `Edukacja polonistyczna: {Uczeń|Uczennica} czyta poprawnie i w dobrym tempie; krótsze teksty rozumie, w dłuższych potrzebuje pytań pomocniczych, by wskazać najważniejsze informacje. Wypowiada się chętnie. Samodzielne prace pisemne są krótkie; zna zasady ortograficzne, ale nie zawsze stosuje je w praktyce. Pismo jest czytelne.
 Edukacja matematyczna: Zna większą część tabliczki mnożenia, trudniejsze przypadki jeszcze utrwala. Dodaje i odejmuje w zakresie 100 sprawnie, obliczenia pisemne wykonuje z drobnymi błędami. Zadania proste rozwiązuje samodzielnie, w złożonych potrzebuje naprowadzenia. Radzi sobie z obliczeniami pieniężnymi i zegarowymi.
-Edukacja przyrodnicza i społeczna: Interesuje się przyrodą, aktywnie uczestniczy w doświadczeniach. Jest koleżeński i zgodnie pracuje w grupie.
+Edukacja przyrodnicza i społeczna: Interesuje się przyrodą, aktywnie uczestniczy w doświadczeniach. Jest {koleżeński|koleżeńska} i zgodnie pracuje w grupie.
 Edukacja plastyczna, techniczna i muzyczna: Chętnie wykonuje prace techniczne, lubi zajęcia muzyczne.
 Edukacja informatyczna: Dobrze radzi sobie z pracą przy komputerze.
-Wychowanie fizyczne: Jest aktywny, lubi gry zespołowe.
+Wychowanie fizyczne: Jest {aktywny|aktywna}, lubi gry zespołowe.
 Wskazówki na II półrocze: Warto utrwalić całą tabliczkę mnożenia (krótko, ale codziennie), czytać dłuższe teksty i po każdym rozdziale opowiadać, o czym był, oraz sprawdzać własne prace pisemne przed oddaniem. Przed klasą 4 pomocne będzie samodzielne pakowanie plecaka i pilnowanie terminów.`
       },
       {
-        label: 'Przykład 3: uczennica z trudnościami',
+        label: 'trudności w nauce', g: 'k', klasa: 3,
         meta: 'Klasa 3 · ocena śródroczna',
-        text: `Edukacja polonistyczna: Uczennica czyta wolno, wyrazami; przy dłuższych tekstach szybko się męczy. Tekst wysłuchany rozumie dobrze i trafnie odpowiada na pytania. W pisaniu z pamięci i ze słuchu popełnia liczne błędy, mimo że zna zasady pisowni. Samodzielnie układa dwa, trzy zdania na podany temat. Od września widać postęp w staranności pisma.
-Edukacja matematyczna: Tabliczkę mnożenia opanowała częściowo, liczy z pomocą tabliczki i liczmanów. Dodaje i odejmuje w zakresie 100 z użyciem pomocy. Zadania z treścią rozwiązuje po wspólnym omówieniu i narysowaniu. Dobrze radzi sobie z mierzeniem i ważeniem.
-Edukacja przyrodnicza i społeczna: Chętnie uczestniczy w zajęciach przyrodniczych, ma dużą wiedzę o zwierzętach. Jest życzliwa i opiekuńcza wobec innych.
-Edukacja plastyczna, techniczna i muzyczna: Ma zdolności plastyczne – jej prace są barwne i pełne szczegółów. Pięknie śpiewa.
+        text: `Edukacja polonistyczna: {Uczeń|Uczennica} czyta wolno, wyrazami; przy dłuższych tekstach szybko się męczy. Tekst wysłuchany rozumie dobrze i trafnie odpowiada na pytania. W pisaniu z pamięci i ze słuchu popełnia liczne błędy, mimo że zna zasady pisowni. Samodzielnie układa dwa, trzy zdania na podany temat. Od września widać postęp w staranności pisma.
+Edukacja matematyczna: Tabliczkę mnożenia {opanował|opanowała} częściowo, liczy z pomocą tabliczki i liczmanów. Dodaje i odejmuje w zakresie 100 z użyciem pomocy. Zadania z treścią rozwiązuje po wspólnym omówieniu i narysowaniu. Dobrze radzi sobie z mierzeniem i ważeniem.
+Edukacja przyrodnicza i społeczna: Chętnie uczestniczy w zajęciach przyrodniczych, ma dużą wiedzę o zwierzętach. Jest {życzliwy|życzliwa} i {opiekuńczy|opiekuńcza} wobec innych.
+Edukacja plastyczna, techniczna i muzyczna: Ma zdolności plastyczne – {jego|jej} prace są barwne i pełne szczegółów. Pięknie śpiewa.
 Edukacja informatyczna: Chętnie pracuje przy komputerze i korzysta z programów edukacyjnych.
 Wychowanie fizyczne: Chętnie ćwiczy i przestrzega zasad.
-Wskazówki na II półrocze: Warto codziennie czytać z uczennicą przez 15 minut (na zmianę z dorosłym), utrwalać tabliczkę mnożenia w grach i piosenkach oraz ćwiczyć pisanie krótkich, kilkuzdaniowych tekstów. Uczennica nadal będzie korzystać ze wsparcia w szkole; warto wspólnie zaplanować, jak przygotować ją do wymagań klasy 4.`
+Wskazówki na II półrocze: Warto codziennie czytać z {uczniem|uczennicą} przez 15 minut (na zmianę z dorosłym), utrwalać tabliczkę mnożenia w grach i piosenkach oraz ćwiczyć pisanie krótkich, kilkuzdaniowych tekstów. {Uczeń|Uczennica} nadal będzie korzystać ze wsparcia w szkole; warto wspólnie zaplanować, jak przygotować {go|ją} do wymagań klasy 4.`
       }
     ],
     phrases: [
@@ -1552,7 +1564,7 @@ Wskazówki na II półrocze: Warto codziennie czytać z uczennicą przez 15 minu
         'Rozumie dłuższe teksty i samodzielnie wyszukuje w nich informacje.',
         'W dłuższych tekstach potrzebuje pytań pomocniczych.',
         'Tekst wysłuchany rozumie dobrze i trafnie odpowiada na pytania.',
-        'Jej wypowiedzi ustne są rozbudowane i uporządkowane.'
+        '{Jego|Jej} wypowiedzi ustne są rozbudowane i uporządkowane.'
       ]],
       ['Pisanie', [
         'Samodzielnie pisze opowiadania, opisy i listy.',
@@ -1580,7 +1592,7 @@ Wskazówki na II półrocze: Warto codziennie czytać z uczennicą przez 15 minu
     ],
     legal: OCENA_SR.legal,
     extraLink: OCENA_SR.extraLink,
-    tool: OCENA_SR.tool('ocena-srodroczna-klasa-3')
+    tool: OCENA_SR.tool('ocena-srodroczna-klasa-3', 3)
   },
   {
     slug: 'wpisy-do-dziennika-przedszkole-przyklady.html',
@@ -2678,6 +2690,17 @@ Wniosek: Codziennie prowadzić ćwiczenia sprawności dłoni (lepienie, wydziera
 
 // Płatne pakiety grudniowe w sklepie naffy.io/edubox (od 17.11.2026). Strona z przykładami może mieć pole
 // `sklep: 'nazwa-kampanii'` – wtedy pod przykładami pokazuje się spokojna ramka „zobacz pakiet”, nie „kup teraz”.
+// Oceny po I półroczu: dokładamy przykłady z wzory-oceny-polroczne.js i numerujemy je po kolei.
+for (const [slug, klucz] of [
+  ['ocena-opisowa-przyklady.html', 'ogolne'],
+  ['ocena-opisowa-srodroczna-klasa-1-przyklady.html', 1], ['ocena-opisowa-srodroczna-klasa-2-przyklady.html', 2],
+  ['ocena-opisowa-srodroczna-klasa-3-przyklady.html', 3], ['ocena-zachowania-przyklady.html', 'zachowanie']
+]) {
+  const p = PAGES.find(x => x.slug === slug);
+  p.ocena = klucz === 'zachowanie' ? 'zachowanie' : 'nauka'; // włącza przełącznik form i przycisk „Popraw w EduOcenie”
+  p.examples = [...p.examples, ...(POLROCZE[klucz] || [])].map((e, i) => ({ ...e, label: `Przykład ${i + 1}: ${e.label}` }));
+}
+
 const SKLEP = [
   ['https://naffy.io/edubox/grudzien-w-przedszkolu', 'Przedszkole – 19 zł', 'przedszkole'],
   ['https://naffy.io/edubox/grudzien-w-klasach-1-3', 'Klasy 1–3 – 19 zł', 'klasy-1-3'],
@@ -2741,22 +2764,43 @@ function prezentBox(p) {
 }
 
 const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+// Tekst z formami {męska|żeńska} → HTML: każda forma w <span>, przełącznik podmienia ją w przeglądarce.
+const escFormy = (t, g) => esc(t).replace(/\{([^{}|]*)\|([^{}|]*)\}/g, (m, a, b) => `<span data-m="${a}" data-k="${b}">${g === 'k' ? b : a}</span>`);
+const maFormy = t => /\{[^{}|]*\|[^{}|]*\}/.test(t);
+const wybierzPlec = (g, opis) => `<div class="plec inline-flex rounded-lg border border-slate-300 overflow-hidden" role="group" aria-label="${opis}">${[['m', 'Chłopiec'], ['k', 'Dziewczynka']].map(([k, n]) => `<button type="button" data-plec="${k}" aria-pressed="${k === g}" class="px-3 py-2.5 text-sm font-bold text-slate-600">${n}</button>`).join('')}</div>`;
+const ocenaUrl = (p, ex) => `eduocena.html?klasa=${ex.klasa}&amp;okres=${/roczna/.test(ex.meta) && !/śródroczna/.test(ex.meta) ? 'roczna' : 'srodroczna'}${p.ocena === 'zachowanie' ? '&amp;typ=zachowanie' : ''}&amp;utm_source=eduboxpro&amp;utm_medium=wzor&amp;utm_campaign=${p.tool.campaign}-popraw`;
+function kartaOceny(p, ex, i) {
+  const znaki = Math.round(forma(ex.text, ex.g).length / 10) * 10;
+  return `        <article id="przyklad-${i + 1}" data-formy="${ex.g}" class="scroll-mt-4 bg-white border border-slate-200 rounded-2xl p-5 shadow-sm">
+          <h3 class="font-extrabold text-slate-900">${esc(ex.label)}</h3>
+          <p class="text-sm text-slate-500 mt-1 mb-3">${esc(ex.meta)} · ok. ${znaki} znaków</p>
+          <div class="mb-4">${wybierzPlec(ex.g, 'Tekst dla chłopca albo dziewczynki')}</div>
+          <p id="ex${i}" class="ex-text text-[15px] leading-relaxed text-slate-700">${escFormy(ex.text, ex.g).replace(/^((?:Edukacja|Wychowanie|Wskazówki)[^:<\n]{0,60}:)/gm, '<strong class="text-slate-900">$1</strong>')}</p>
+          <div class="flex flex-col sm:flex-row gap-2 mt-4">
+            <button type="button" data-copy="ex${i}" class="copy-btn font-bold bg-slate-100 hover:bg-slate-200 text-slate-800 px-5 py-3 rounded-xl transition">Kopiuj</button>
+            <a href="${ocenaUrl(p, ex)}" data-popraw="ex${i}" class="text-center font-bold bg-indigo-600 hover:bg-indigo-700 text-white px-5 py-3 rounded-xl transition">Popraw pod swojego ucznia</a>
+          </div>
+        </article>`;
+}
 const bySlug = slug => PAGES.find(p => p.slug === slug);
 // Zakresy typu „1–3” w nagłówkach nie łamią się między liniami (span nie zmienia kopiowanego tekstu).
 const nowrap = html => html.replace(/(\d+–\d+)/g,'<span class="whitespace-nowrap">$1</span>');
 
 function render(p) {
+  const zwrotyFormy = p.phrases.some(([, l]) => l.some(maFormy));
   const url = `${BASE}/${p.slug}`;
   const toolUrl = `${p.tool.url.replace(/&/g, '&amp;')}${p.tool.url.includes('?') ? '&amp;' : '?'}utm_source=eduboxpro&amp;utm_medium=wzor&amp;utm_campaign=${p.tool.campaign}`;
   const ld = [
-    { '@context': 'https://schema.org', '@type': 'Article', headline: p.h1, description: p.description, inLanguage: 'pl-PL', datePublished: p.updatedIso || UPDATED_ISO, dateModified: p.updatedIso || UPDATED_ISO, mainEntityOfPage: url, publisher: { '@type': 'Organization', name: 'EduBox AI', url: `${BASE}/` } },
+    { '@context': 'https://schema.org', '@type': 'Article', headline: p.h1, description: p.description, inLanguage: 'pl-PL', datePublished: p.published || p.updatedIso || UPDATED_ISO, dateModified: p.updatedIso || UPDATED_ISO, mainEntityOfPage: url, publisher: { '@type': 'Organization', name: 'EduBox AI', url: `${BASE}/` } },
     { '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: p.faq.map(([q, a]) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: a } })) }
   ];
   const ctaBox = (variant) => `
     <section class="rounded-2xl p-6 ${variant === 'top' ? 'mb-8' : 'my-10'} text-white" style="background:linear-gradient(135deg,#1e3a8a,#4f46e5 55%,#059669)">
       <h2 class="text-xl font-extrabold mb-2">${variant === 'top' ? 'Wolisz nie pisać od zera?' : 'Przygotuj swój tekst w 2 minuty'}</h2>
       <p class="text-indigo-100 mb-4 leading-relaxed">${esc(p.tool.text)}</p>
-      <a href="${toolUrl}" class="inline-block bg-white text-indigo-700 font-extrabold px-5 py-3 rounded-xl hover:bg-indigo-50">Otwórz ${esc(p.tool.name)} →</a>
+      <a href="${toolUrl}" class="inline-block bg-white text-indigo-700 font-extrabold px-5 py-3 rounded-xl hover:bg-indigo-50">Otwórz ${esc(p.tool.name)} →</a>${p.ocena ? `
+      <a href="${toolUrl.replace('?', '?tryb=zdania&amp;')}" class="inline-block mt-3 sm:mt-0 sm:ml-3 border border-white/60 text-white font-bold px-5 py-3 rounded-xl hover:bg-white/10">Wyklikaj zdania bez AI</a>
+      <p class="text-indigo-100 text-sm mt-4">Wyklikiwanie działa bez limitu, więc opiszesz tak całą klasę.</p>` : ''}
     </section>`;
   return `<!DOCTYPE html>
 <html lang="pl">
@@ -2795,7 +2839,7 @@ function render(p) {
     gtag('config', 'G-CL194R0J5H');
   </script>
   <script type="application/ld+json">${JSON.stringify(ld)}</script>
-  <style>body{font-family:'Plus Jakarta Sans',system-ui,sans-serif}.ex-text{white-space:pre-line}</style>
+  <style>body{font-family:'Plus Jakarta Sans',system-ui,sans-serif}.ex-text{white-space:pre-line}${p.ocena ? '.plec button[aria-pressed=true]{background:#312e81;color:#fff}' : ''}</style>
 </head>
 <body class="min-h-screen bg-slate-50 text-slate-800 antialiased">
   <header class="bg-slate-950">
@@ -2814,7 +2858,14 @@ function render(p) {
       <h2 class="text-lg font-extrabold text-indigo-900 mb-2">Krótko</h2>
       <p class="leading-relaxed text-indigo-950">${esc(p.short)}</p>
     </section>
-
+${p.skroty ? `
+    <nav class="mb-8" aria-label="Przykłady po I półroczu">
+      <p class="font-bold text-slate-900 mb-3">${esc(p.skroty[0])}</p>
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+${p.skroty[1].map(([u, t]) => `        <a href="${u}" class="text-center bg-indigo-600 hover:bg-indigo-700 text-white font-bold px-4 py-3 rounded-xl">${esc(t)}</a>`).join('\n')}
+      </div>
+    </nav>
+` : ''}
     <section class="mb-8">
       <h2 class="text-xl font-extrabold text-slate-900 mb-3">${esc(p.rulesTitle)}</h2>
       <ul class="space-y-2">
@@ -2825,8 +2876,11 @@ ${ctaBox('top')}
     <section class="mb-8">
       <h2 class="text-xl font-extrabold text-slate-900 mb-2">Przykłady</h2>
       <p class="text-sm text-slate-500 mb-4">${esc(p.examplesNote)}</p>
-      <div class="space-y-4">
-${p.examples.map((ex, i) => `        <article class="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm">
+${p.ocena ? `      <ul class="grid sm:grid-cols-2 gap-2 mb-6">
+${p.examples.map((ex, i) => `        <li><a href="#przyklad-${i + 1}" class="block bg-white border border-slate-200 hover:border-indigo-400 rounded-xl px-4 py-3 text-sm font-semibold text-indigo-700">${esc(ex.label.replace(/^Przykład \d+: /, '').replace(/^./, c => c.toUpperCase()))}</a></li>`).join('\n')}
+      </ul>
+` : ''}      <div class="space-y-4">
+${p.examples.map((ex, i) => p.ocena ? kartaOceny(p, ex, i) : `        <article class="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm">
           <div class="flex items-start justify-between gap-3 mb-3">
             <div><h3 class="font-extrabold text-slate-900">${esc(ex.label)}</h3><p class="text-xs font-bold uppercase tracking-widest text-slate-400 mt-1">${esc(ex.meta)}</p></div>
             <button type="button" data-copy="ex${i}" class="copy-btn shrink-0 text-sm font-bold bg-slate-100 hover:bg-indigo-600 hover:text-white text-slate-700 px-3 py-2 rounded-lg transition">Kopiuj</button>
@@ -2839,14 +2893,16 @@ ${p.sklep ? sklepBox(p.sklep) : ''}
     <section class="mb-8">
       <h2 class="text-xl font-extrabold text-slate-900 mb-2">Bank zwrotów</h2>
       <p class="text-sm text-slate-500 mb-4">Kliknij zwrot, żeby go skopiować.</p>
-      <div class="grid sm:grid-cols-2 gap-4">
+${zwrotyFormy ? `      <div data-formy="m"><div class="mb-4">${wybierzPlec('m', 'Zwroty dla chłopca albo dziewczynki')}</div>
+` : ''}      <div class="grid sm:grid-cols-2 gap-4">
 ${p.phrases.map(([group, items]) => `        <div class="bg-white border border-slate-200 rounded-2xl p-4">
           <h3 class="font-extrabold text-slate-900 mb-2 text-sm">${esc(group)}</h3>
           <ul class="space-y-1.5">
-${items.map(it => `            <li><button type="button" class="phrase text-left text-sm text-slate-700 hover:text-indigo-700 hover:bg-indigo-50 rounded px-1 -mx-1 transition">${esc(it)}</button></li>`).join('\n')}
+${items.map(it => `            <li><button type="button" class="phrase text-left text-sm text-slate-700 hover:text-indigo-700 hover:bg-indigo-50 rounded px-1 -mx-1 transition">${escFormy(it, 'm')}</button></li>`).join('\n')}
           </ul>
         </div>`).join('\n')}
-      </div>
+      </div>${zwrotyFormy ? `
+      </div>` : ''}
     </section>
 
 ${prezentDla(p).miejsce === 'bottom' ? prezentBox(p) : ''}
@@ -2901,7 +2957,29 @@ ${PAGES.filter(o => o.slug !== p.slug).map(o => `        <li><a href="${o.slug}"
         btn.addEventListener('click', function () { copy(btn.innerText, 'zwrot'); });
       });
 
-      // Zapis na listę: adres idzie do naszego serwera (api/verify-code, akcja newsletter-zapisz), plik jest od razu.
+${p.ocena ? `      // Chłopiec / dziewczynka: podmiana form w karcie albo w banku zwrotów.
+      document.querySelectorAll('[data-formy]').forEach(function (box) {
+        box.querySelectorAll('[data-plec]').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            var g = btn.dataset.plec;
+            box.dataset.formy = g;
+            box.querySelectorAll('[data-plec]').forEach(function (b) { b.setAttribute('aria-pressed', String(b === btn)); });
+            box.querySelectorAll('span[data-m]').forEach(function (s) { s.textContent = s.getAttribute('data-' + g); });
+          });
+        });
+      });
+      // „Popraw pod swojego ucznia”: tekst przechodzi do EduOceny w pamięci tej karty (nic nie wychodzi na serwer).
+      document.querySelectorAll('[data-popraw]').forEach(function (a) {
+        a.addEventListener('click', function () {
+          var g = a.closest('[data-formy]').dataset.formy;
+          var tekst = document.getElementById(a.dataset.popraw).textContent.replace(/(^|[^\\p{L}])(Uczeń|Uczennica|uczeń|uczennica)(?!\\p{L})/gu, '$1[imię]');
+          try { sessionStorage.setItem('eduboxWzorOceny', JSON.stringify({ tekst: tekst, plec: g })); } catch (e) {}
+          a.href = a.getAttribute('href').replace(/&(wzor|plec)=[^&]*/g, '') + '&wzor=1&plec=' + g;
+          try { if (window.gtag) gtag('event', 'wzor_popraw', { page: location.pathname }); } catch (e) {}
+        });
+      });
+
+` : ''}      // Zapis na listę: adres idzie do naszego serwera (api/verify-code, akcja newsletter-zapisz), plik jest od razu.
       var form = document.getElementById('nl-form');
       if (form) form.addEventListener('submit', function (event) {
         event.preventDefault();
@@ -2937,7 +3015,5 @@ for (const p of PAGES) {
   fs.writeFileSync(path.join(ROOT, p.slug), render(p));
 }
 console.log(`[Wzory] Wygenerowano stron: ${PAGES.length} (${PAGES.map(p => p.slug).join(', ')})`);
-
-module.exports = { PAGES };
 
 module.exports = { PAGES };

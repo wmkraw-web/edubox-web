@@ -357,6 +357,13 @@ Napisz tekst zgodnie z instrukcją.`;
             });
         }
 
+        // Odwrotność withStudentName: imię (albo sam „uczeń/uczennica”, gdy imienia nie ma) wraca na token [imię].
+        function tekstBezImienia(text, studentName) {
+            const name = String(studentName || '').trim();
+            const co = name ? name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') : 'Uczeń|Uczennica|uczeń|uczennica';
+            return String(text || '').replace(new RegExp('(^|[^\\p{L}])(?:' + co + ')(?!\\p{L})', 'gu'), '$1[imię]').replace(/\n{3,}/g, '\n\n');
+        }
+
         // Imię wpisane w uwagach zamieniamy na [imię], zanim tekst trafi do AI (także odmienione: Kasia, Kasi, Kasię).
         function nameMatcher(fullName) {
             const name = String(fullName || '').trim();
@@ -420,10 +427,18 @@ Napisz tekst zgodnie z instrukcją.`;
                 notes: '',
                 ...AREA_DEFAULTS
             };
-            const [params, setParams] = useState(() => ({
-                ...DEFAULT_PARAMS,
-                kind: new URLSearchParams(window.location.search).get('typ') === 'zachowanie' ? 'zachowanie' : 'nauka'
-            }));
+            // Strony z przykładami podają w linku klasę, okres i płeć (?klasa=2&okres=srodroczna&plec=k); inne wartości pomijamy.
+            const [params, setParams] = useState(() => {
+                const q = new URLSearchParams(window.location.search);
+                const przedszkole = q.get('klasa') === 'przedszkole';
+                return {
+                    ...DEFAULT_PARAMS,
+                    kind: q.get('typ') === 'zachowanie' && !przedszkole ? 'zachowanie' : 'nauka',
+                    classLevel: przedszkole ? 'Przedszkole' : ['1', '2', '3'].includes(q.get('klasa')) ? `Klasa ${q.get('klasa')}` : DEFAULT_PARAMS.classLevel,
+                    period: ['srodroczna', 'roczna'].includes(q.get('okres')) ? q.get('okres') : DEFAULT_PARAMS.period,
+                    gender: q.get('plec') === 'k' ? 'Dziewczynka' : DEFAULT_PARAMS.gender
+                };
+            });
             const isPreschool = params.classLevel === 'Przedszkole';
             const isBehavior = params.kind === 'zachowanie' && !isPreschool;
             const docTitle = ocenaDocTitle(params);
@@ -433,6 +448,19 @@ Napisz tekst zgodnie z instrukcją.`;
             const optionalChosen = optionalAreas.filter(a => params[a.key]).length;
 
             const [generatedData, setGeneratedData] = useState(null);
+
+            // „Popraw pod swojego ucznia” ze stron z przykładami: gotowy tekst od razu na kartce, bez AI i bez limitu.
+            // Tekst przychodzi w pamięci karty przeglądarki (sessionStorage), nie w adresie i nie przez serwer.
+            useEffect(() => {
+                if (new URLSearchParams(window.location.search).get('wzor') !== '1') return;
+                try {
+                    const w = JSON.parse(sessionStorage.getItem('eduboxWzorOceny') || 'null');
+                    if (!w || typeof w.tekst !== 'string' || !w.tekst.trim()) return;
+                    setGeneratedData({ title: docTitle, content: w.tekst.slice(0, 6000), meta: { kind: params.kind, period: params.period, classLevel: params.classLevel, gender: params.gender } });
+                    setBotMessage("Masz przykład na kartce. Najpierw wpisz imię ucznia, potem kliknij w tekst i popraw to, co się nie zgadza. To nie zużywa darmowych użyć.");
+                    setTimeout(() => { if (window.innerWidth < 1024) resultRef.current?.scrollIntoView({ block: 'start' }); }, 400);
+                } catch (e) { /* brak dostępu do pamięci karty – zostaje zwykły formularz */ }
+            }, []);
 
             // --- TRYB „WYKLIKAJ ZDANIA” (bez AI i bez limitu, bank w ocena-zdania.js) ---
             // Wszystko dzieje się w przeglądarce: nic nie trafia do AI ani na serwer.
@@ -445,6 +473,7 @@ Napisz tekst zgodnie z instrukcją.`;
             const [naglowki, setNaglowki] = useState(true);
             const [otwarte, setOtwarte] = useState({ polish: true, duties: true, p_lang: true });
             const [czekaNaUlozenie, setCzekaNaUlozenie] = useState(false);
+            const edytowanaRef = useRef(false); // cokolwiek poprawiono ręcznie na kartce (oba tryby)
             const poprawionaRef = useRef(false); // nauczyciel poprawiał tekst na kartce – nie nadpisujemy bez pytania
             const tekstAiRef = useRef(null);
 
@@ -617,8 +646,18 @@ Napisz tekst zgodnie z instrukcją.`;
             const paperHtml = displayText.split(/\n{2,}/).map(par => par.trim()).filter(Boolean)
                 .map(par => `<p style="text-indent:1.5rem">${escapeHtmlText(par).replace(/\n/g, '<br>')}</p>`).join('');
             const paperMeta = (generatedData && generatedData.meta) || params;
+            useEffect(() => { edytowanaRef.current = false; }, [paperKey]);
             useEffect(() => { setCharCount(displayText.length); }, [displayText]);
-            const updateCount = () => { if (isClick) poprawionaRef.current = true; if (paperRef.current) setCharCount(paperRef.current.innerText.trim().length); };
+            // Zmiana imienia buduje kartkę od nowa, więc najpierw zapamiętujemy poprawki wpisane ręcznie (stare imię → [imię]).
+            const zmienImie = (nowe) => {
+                if (edytowanaRef.current && paperRef.current && generatedData) {
+                    const content = tekstBezImienia(paperRef.current.innerText.trim(), params.studentName);
+                    setGeneratedData(d => d ? { ...d, content } : d);
+                    edytowanaRef.current = false; // kolejne litery imienia nie szukają już w tekście
+                }
+                setParams(prev => ({ ...prev, studentName: nowe }));
+            };
+            const updateCount = () => { edytowanaRef.current = true; if (isClick) poprawionaRef.current = true; if (paperRef.current) setCharCount(paperRef.current.innerText.trim().length); };
 
             const copyText = async () => {
                 const el = paperRef.current;
@@ -809,7 +848,7 @@ Napisz tekst zgodnie z instrukcją.`;
                                 <div className="grid grid-cols-2 gap-3">
                                     <div>
                                         <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-2">Imię (opcjonalnie)</label>
-                                        <input type="text" value={params.studentName} onChange={e => setParams({...params, studentName: e.target.value})} placeholder="np. Kasia" className="w-full p-3 bg-slate-900 border border-slate-700 rounded-xl outline-none text-white text-sm font-bold focus:border-violet-500 transition-colors" />
+                                        <input type="text" value={params.studentName} onChange={e => zmienImie(e.target.value)} placeholder="np. Kasia" className="w-full p-3 bg-slate-900 border border-slate-700 rounded-xl outline-none text-white text-sm font-bold focus:border-violet-500 transition-colors" />
                                     </div>
                                     <div>
                                         <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-2">Gramatyka</label>

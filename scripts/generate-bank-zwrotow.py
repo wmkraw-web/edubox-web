@@ -60,9 +60,9 @@ def esc(text):
 
 
 def load_pages():
-    code = ("const {PAGES}=require('./scripts/generate-wzory.js');"
+    code = ("const {PAGES}=require('./scripts/generate-wzory.js');const {forma}=require('./scripts/wzory-oceny-polroczne.js');"
             "process.stdout.write('\\n@@JSON@@'+JSON.stringify(PAGES.map(p=>({slug:p.slug,h1:p.h1,"
-            "tool:p.tool.name,toolUrl:p.tool.url,phrases:p.phrases}))))")
+            "tool:p.tool.name,toolUrl:p.tool.url,phrases:p.phrases.map(([g,l])=>[g,l.map(t=>forma(t,'m'))])}))))")
     out = subprocess.run(['node', '-e', code], cwd=ROOT, capture_output=True, text=True, check=True).stdout
     return json.loads(out.split('@@JSON@@', 1)[1])
 

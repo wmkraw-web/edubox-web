@@ -16,7 +16,7 @@ function load(today) {
   class FakeDate extends RealDate { constructor(...a) { super(...(a.length ? a : [today])); } static now() { return new RealDate(today).getTime(); } }
   const ctx = { Date: FakeDate };
   vm.createContext(ctx);
-  vm.runInContext(code + '\nthis.api = { buildOcenaPrompts, cleanOcenaText, withStudentName, scrubName, ocenaDocTitle, areasFor, isNewCurriculum, SCHOOL_YEAR, DEFAULT_PERIOD, AREA_DEFAULTS };', ctx);
+  vm.runInContext(code + '\nthis.api = { buildOcenaPrompts, cleanOcenaText, withStudentName, tekstBezImienia, scrubName, ocenaDocTitle, areasFor, isNewCurriculum, SCHOOL_YEAR, DEFAULT_PERIOD, AREA_DEFAULTS };', ctx);
   return ctx.api;
 }
 
@@ -79,6 +79,19 @@ const zl = Bank.zlozOcene({ p: p2, areas: api.areasFor(p2), wybor: { 'polish|Ort
 check('składanie: nagłówki, płeć, własne zdanie, wskazówka na końcu, temat z klasy 1 pominięty', zl === 'Edukacja polonistyczna: [imię] stosuje w praktyce poznane zasady ortograficzne i sama poprawia błędy.\n\nEdukacja matematyczna: Poprawnie liczy i zapisuje liczby, przy porównywaniu czasem się myli. Lubi szachy.\n\n' + Bank.WSKAZOWKI.nauka[0]);
 check('składanie: imię podstawione lokalnie, bez imienia „Uczennica”', api.withStudentName(zl, { ...p2, studentName: 'Ola' }).includes(': Ola stosuje') && api.withStudentName(zl, p2).includes(': Uczennica stosuje'));
 check('tryb zdań nie zużywa limitu i nie woła AI', !/executeWithLimitCheck|streamChat|fetch\(/.test(fs.readFileSync(path.join(__dirname, '..', 'ocena-zdania.js'), 'utf8')));
+
+// 6. Przykłady po I półroczu (strony ocena-*-przyklady.html) i przejście do EduOceny
+const Pol = require('./wzory-oceny-polroczne.js');
+const przyklady = [1, 2, 3, 'zachowanie'].flatMap(k => Pol[k]);
+const obie = przyklady.flatMap(e => [Pol.forma(e.text, 'm'), Pol.forma(e.text, 'k')]);
+check('przykłady: po 8 dodatkowych na klasę i zachowanie, bez resztek zapisu form', [1, 2, 3, 'zachowanie'].every(k => Pol[k].length === 8) && !obie.some(t => /[{}|]/.test(t)));
+check('przykłady: każdy ma obie formy i klasę', przyklady.every(e => /\{Uczeń\|Uczennica\}|\{ucznia\|uczennicy\}/.test(e.text) && [1, 2, 3].includes(e.klasa) && ['m', 'k'].includes(e.g)));
+check('przykłady: w wersji dla dziewczynki nie zostają formy męskie', !przyklady.map(e => Pol.forma(e.text, 'k')).some(t => /(^|[^\p{L}])(Uczeń|uczeń|ucznia|sam|przygotowany|sprawny|życzliwy|lubiany|zrobił|opanował|potrafił|pełen|mu|niego)(?!\p{L})/u.test(t)));
+check('przykłady: w wersji dla chłopca nie zostają formy żeńskie', !przyklady.map(e => Pol.forma(e.text, 'm')).some(t => /(^|[^\p{L}])(Uczennica|uczennica|uczennicy|sama|przygotowana|sprawna|życzliwa|lubiana|zrobiła|opanowała|pełna|niej)(?!\p{L})/u.test(t)));
+check('przykłady: bez etykiet, diagnoz i spraw rodzinnych', !obie.some(t => /leniw|agresywn|niegrzeczn|orzeczen|diagnoz|autyzm|ADHD|dysleks|terapi|rozw[óo]d|najsłabiej/i.test(t)));
+check('przykłady: krótkie do 450 znaków', przyklady.filter(e => e.krotka).every(e => Pol.forma(e.text, 'k').length <= 450));
+check('tekst z przykładu: imię w obie strony', api.tekstBezImienia('Uczennica czyta. Potem uczennica pisze. Uczennicy pomaga praca.', '') === '[imię] czyta. Potem [imię] pisze. Uczennicy pomaga praca.'
+  && api.tekstBezImienia('Ola czyta, Olaf słucha.', 'Ola') === '[imię] czyta, Olaf słucha.');
 
 console.log(`\n[EduOcena] ${ok} OK, ${fail} błędów`);
 if (fail) process.exit(1);
