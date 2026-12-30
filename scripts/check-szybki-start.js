@@ -2,7 +2,7 @@
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
-const { przerobStrone, POMIJANE, WERSJE } = require('./build-szybki-start.js');
+const { przerobStrone, POMIJANE, WERSJE, NIEPUBLICZNE, WYJSCIE } = require('./build-szybki-start.js');
 const ROOT = path.join(__dirname, '..');
 let ok = 0, fail = 0;
 const check = (n, c) => { if (c) { ok++; console.log('✅ ' + n); } else { fail++; console.log('❌ ' + n); } };
@@ -27,7 +27,8 @@ check('gotowe strony nie wczytują już Babel' + (zostalBabel.length ? ' – ' +
 check('reszta strony bez zmian' + (zmienionaReszta.length ? ' – ' + zmienionaReszta : ''), !zmienionaReszta.length);
 check('strony prywatne są pomijane', ['podopieczni.html', 'zdrowie.html'].every(f => POMIJANE.includes(f)));
 const vercel = JSON.parse(fs.readFileSync(path.join(ROOT, 'vercel.json'), 'utf8'));
-check('Vercel uruchamia ten skrypt i podaje cały katalog', vercel.buildCommand === 'node scripts/build-szybki-start.js' && vercel.outputDirectory === '.');
+check('Vercel uruchamia ten skrypt i bierze gotowy folder', vercel.buildCommand === 'node scripts/build-szybki-start.js' && vercel.outputDirectory === WYJSCIE);
+check('kod serwera, notatki i konfiguracja nie trafiają na stronę', ['api', 'middleware.js', 'node_modules', '.git', '.env', '.env.local', 'CLAUDE.md', 'docs', 'scripts'].every(f => NIEPUBLICZNE.has(f)));
 check('zainstalowane wersje Babel zgadzają się z adresami na stronach', Object.entries(WERSJE).every(([w, p]) => require(p + '/package.json').version === w));
 console.log(`\n[Szybki start] ${ok} OK, ${fail} błędów`);
 if (fail) process.exit(1);

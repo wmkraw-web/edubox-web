@@ -4,8 +4,8 @@
 // a nie w przeglądarce każdego użytkownika. Źródła w repo zostają bez zmian – dalej edytujemy *.html z <script type="text/babel">.
 // Zamiana jest identyczna z tym, co robiła przeglądarka: ta sama biblioteka @babel/standalone w tej samej wersji i te same opcje
 // (test: scripts/check-szybki-start.js). Każdy problem ze stroną = zostaje jej dotychczasowa wersja (Babel w przeglądarce);
-// skrypt nigdy nie przerywa publikacji.
-// Użycie: node scripts/build-szybki-start.js [katalog strony, domyślnie repo]
+// jedna strona nie przerywa publikacji.
+// Źródła zostają nietknięte: gotowa strona powstaje w folderze „gotowe” (poza repo). Na próbę: node scripts/build-szybki-start.js
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
@@ -70,11 +70,21 @@ function zbuduj(root, log = console.log) {
   return wynik;
 }
 
-module.exports = { kompiluj, przerobStrone, zbuduj, WERSJE, POMIJANE, SKRYPT_JSX, PRZEDROSTEK };
+// Do osobnego folderu trafia tylko to, co ma być publiczne. Bez tego Vercel (przy własnym buildCommand) wystawiał źródła
+// z /api i middleware.js jako zwykłe pliki. Funkcje i middleware Vercel bierze dalej z repo.
+const WYJSCIE = 'gotowe';
+const NIEPUBLICZNE = new Set([WYJSCIE, 'node_modules', 'api', 'scripts', 'docs', 'seo-reports', '.git', '.github', '.vercel', '.gitignore', '.env', '.env.local',
+  'middleware.js', 'package.json', 'package-lock.json', 'vercel.json', 'README.md', 'CLAUDE.md']);
 
-if (require.main === module) {
-  const root = path.resolve(process.argv[2] || path.join(__dirname, '..'));
-  // W repo na komputerze nie nadpisujemy źródeł przez pomyłkę.
-  if (!process.env.VERCEL && !process.argv[2]) { console.error('Podaj katalog z kopią strony (na Vercelu działa bez argumentu).'); process.exit(1); }
-  try { zbuduj(root); } catch (e) { console.error('[Szybki start] Pominięto: ' + e.message); }
+function skopiuj(root) {
+  const cel = path.join(root, WYJSCIE);
+  fs.rmSync(cel, { recursive: true, force: true });
+  fs.mkdirSync(cel);
+  for (const f of fs.readdirSync(root)) if (!NIEPUBLICZNE.has(f)) fs.cpSync(path.join(root, f), path.join(cel, f), { recursive: true });
+  return cel;
 }
+
+module.exports = { kompiluj, przerobStrone, zbuduj, skopiuj, WERSJE, POMIJANE, NIEPUBLICZNE, WYJSCIE, PRZEDROSTEK };
+
+// Błąd kopiowania przerywa publikację (zostaje poprzednia, działająca wersja); błąd jednej strony – nie.
+if (require.main === module) zbuduj(skopiuj(path.join(__dirname, '..')));
