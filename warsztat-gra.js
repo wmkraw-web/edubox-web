@@ -30,18 +30,20 @@
     var j = dane;
     if (typeof dane === 'string') { var m = dane.match(/\{[\s\S]*\}/); try { j = JSON.parse(m[0]); } catch (e) { throw new Error('gra'); } }
     if (!j || TYPY.indexOf(j.typ) < 0) throw new Error('gra');
+    // Dzieci, które nie czytają: karta bez obrazka jest dla nich bezużyteczna, więc wypada.
+    var dobraKarta = function (x) { return pelna(x) && (!j.nieczytaja || !!x.o); };
     var g = { typ: j.typ, tytul: tekst(j.tytul, 70) || NAZWY[j.typ], polecenie: tekst(j.polecenie, 160) };
     if (g.typ === 'pary') {
       var strony = {};
       g.pary = tab(j.pary).map(function (p) { return [rzecz(tab(p)[0]), rzecz(tab(p)[1])]; }).filter(function (p) {
-        if (!pelna(p[0]) || !pelna(p[1])) return false; var a = klucz(p[0]), b = klucz(p[1]); if (strony[a] || strony[b] || zleLiczy(p[0].t, p[1]) || zleLiczy(p[1].t, p[0])) return false; strony[a] = strony[b] = 1; return true;
+        if (!dobraKarta(p[0]) || !dobraKarta(p[1])) return false; var a = klucz(p[0]), b = klucz(p[1]); if (strony[a] || strony[b] || zleLiczy(p[0].t, p[1]) || zleLiczy(p[1].t, p[0])) return false; strony[a] = strony[b] = 1; return true;
       }).slice(0, 10);
       if (g.pary.length < 3) throw new Error('gra');
     } else if (g.typ === 'quiz') {
       g.pytania = tab(j.pytania).map(function (p) {
         p = p || {}; var odp = tab(p.odp || p.zle).map(rzecz), dobra = p.odp ? odp[p.dobra] : rzecz(p.dobra);
-        if (!dobra || !pelna(dobra) || zleLiczy(p.t, dobra)) return null;
-        odp = bezPowtorek([dobra].concat(odp.filter(function (x) { return x !== dobra && pelna(x); })), klucz).slice(0, 4);
+        if (!dobra || !dobraKarta(dobra) || zleLiczy(p.t, dobra)) return null;
+        odp = bezPowtorek([dobra].concat(odp.filter(function (x) { return x !== dobra && dobraKarta(x); })), klucz).slice(0, 4);
         // Obrazek tylko przy części odpowiedzi podpowiadałby, która jest dobra: albo mają go wszystkie, albo żadna.
         if (odp.some(function (x) { return !x.o; }) && odp.every(function (x) { return x.t; })) odp.forEach(function (x) { x.o = ''; });
         return { o: emoji(p.o), t: tekst(p.t, 160), odp: odp, dobra: 0, brawo: tekst(p.brawo, 160) };
@@ -49,7 +51,7 @@
       if (g.pytania.length < 3) throw new Error('gra');
     } else {
       var byly = {};
-      g.kosze = tab(j.kosze).slice(0, 4).map(function (k) { k = k || {}; return { o: emoji(k.o), t: tekst(k.t, 40), rzeczy: tab(k.rzeczy).map(rzecz).filter(function (x) { var q = klucz(x); if (!pelna(x) || byly[q]) return false; byly[q] = 1; return true; }).slice(0, 7) }; }).filter(function (k) { return k.t && k.rzeczy.length; });
+      g.kosze = tab(j.kosze).slice(0, 4).map(function (k) { k = k || {}; return { o: emoji(k.o), t: tekst(k.t, 40), rzeczy: tab(k.rzeczy).map(rzecz).filter(function (x) { var q = klucz(x); if (!dobraKarta(x) || byly[q]) return false; byly[q] = 1; return true; }).slice(0, 7) }; }).filter(function (k) { return k.t && k.rzeczy.length; });
       if (g.kosze.length < 2) throw new Error('gra');
     }
     return g;
@@ -69,7 +71,8 @@
 '- "sortowanie": przeciąganie rzeczy do koszy. 2–3 kosze, razem 8–12 rzeczy, w koszach podobna liczba.\n' +
 'Gdy nauczyciel nie podał rodzaju, wybierz ten, który najlepiej uczy tego tematu.\n\n' +
 'OBRAZKI: pole "o" to dokładnie jedno emoji, znane i starsze (do 2018 roku), bo tablice w szkołach są stare. Obrazek ma jednoznacznie pokazywać tę rzecz: jeśli emoji tylko przypomina (wilk zamiast lisa, dowolny ptak zamiast sikorki), wybierz inną rzecz albo zostaw "o" puste i daj sam tekst. Nie używaj tego samego emoji dla dwóch różnych rzeczy. W quizie obrazek przy pytaniu nie może zdradzać odpowiedzi.\n' +
-'TEKSTY: podpis "t" do 4 słów, pytanie do 14 słów. Dzieci do 6 lat i niemówiące: obrazek przy każdej karcie i odpowiedzi, podpis to jedno słowo, polecenie proste, bo przeczyta je głos albo nauczyciel. Starsze dzieci: poziom ich klasy, nie za łatwo.\n' +
+'DZIECI, KTÓRE NIE CZYTAJĄ (do 6 lat, przedszkole, zerówka, niemówiące): dodaj w JSON "nieczytaja":true. Wtedy KAŻDA karta, rzecz i odpowiedź musi mieć emoji, bo program wyrzuca te bez obrazka. Najpierw pomyśl, co ma jednoznaczne emoji, i dopiero z tego ułóż grę. Gdy w temacie brakuje obrazków, zmień podział albo typ gry (np. zamiast „śpią, czuwają, odlatują” daj „śpią, nie śpią”).\n' +
+'TEKSTY: podpis "t" do 4 słów, pytanie do 14 słów. Dzieci, które nie czytają: podpis to jedno słowo, polecenie proste, bo przeczyta je głos albo nauczyciel. Starsze dzieci: poziom ich klasy, nie za łatwo.\n' +
 'POPRAWNOŚĆ jest najważniejsza, bo gra sama ocenia dziecko: w quizie prawdziwa jest dokładnie jedna odpowiedź, a pozostałe są na pewno fałszywe, ale rozsądne. W sortowaniu każda rzecz pasuje tylko do jednego kosza i nie ma spornych. W parach każda karta ma tylko jedną możliwą parę: żadna strona nie pasuje do dwóch. Policz jeszcze raz każde działanie. Wątpliwą rzecz wyrzuć i daj inną.\n' +
 '"brawo" przy pytaniu: jedno krótkie zdanie, które coś dopowiada po dobrej odpowiedzi. Bez zwrotów zależnych od płci.\n' +
 'Treść ma pasować do przedszkola i szkoły: dla młodszych dzieci nie łącz zwierząt z mięsem i wędliną, nie dawaj bielizny, bikini, alkoholu, papierosów, broni ani niczego strasznego. W koszach daj równą liczbę rzeczy albo różnicę najwyżej o jedną.\n' +
