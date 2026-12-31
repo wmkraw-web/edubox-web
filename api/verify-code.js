@@ -6,7 +6,7 @@ import { YEAR_CODE_PATTERN, yearCodeUntil, BONUS_CODE_PATTERN, BONUS_SHEETS, bon
 import { KOLEKCJA as LICZNIKI_KOLEKCJA, poprawnyKlucz, commitBody as licznikCommit, zDokumentu as licznikZDokumentu } from './_lib/liczniki.js';
 import { sekret as newsletterSekret, tokenOk as newsletterTokenOk, sprawdzTresc as newsletterSprawdz, zbudujMail as newsletterMail } from './_lib/newsletterMail.js';
 import { KOLEKCJA as HYMN_KOLEKCJA, zgloszenie as hymnZgloszenie, zDokumentu as hymnZDokumentu, pogrupuj as hymnPogrupuj, klucz as hymnKlucz, nazwaGrupy as hymnNazwa, mailGotowe as hymnMail } from './_lib/hymny.js';
-import { KOLEKCJA as BRAKI_KOLEKCJA, braki as warsztatBraki } from './_lib/warsztat.js';
+import { KOLEKCJA as BRAKI_KOLEKCJA, braki as warsztatBraki, nazwaBraku as warsztatNazwa, mailGotowe as warsztatMail } from './_lib/warsztat.js';
 import { KOLEKCJA as NEWSLETTER_KOLEKCJA, STARA_KOLEKCJA as NEWSLETTER_STARA, docId as newsletterDocId, signupData, fromDocument as newsletterFromDocument } from './_lib/newsletter.js';
 import { signedGetUrl, allowedOrigin, isPreviewPath, isUploadPath, sanitizePakiet, toFields, FIRESTORE_DOCS, KATALOG_PATH, DOC_ID } from './_lib/materialy.js';
 
@@ -700,6 +700,22 @@ async function handleHymnZgloszenia(req, res) {
   }
 }
 
+// Jeden mail pod każdy adres i usunięcie zgłoszeń (hymny i Warsztat). Nieudana wysyłka zostawia wpis na później.
+async function wyslijIUsun(token, wpisy, m) {
+  const transporter = nodemailer.createTransport({ service: 'gmail', auth: { user: process.env.GMAIL_ADDRESS, pass: process.env.GMAIL_APP_PASSWORD } });
+  const wyslane = new Set();
+  let ok = 0; const bledy = [];
+  for (const w of wpisy.slice(0, 40)) {
+    if (w.email && !wyslane.has(w.email)) {
+      wyslane.add(w.email);
+      try { await transporter.sendMail({ from: `"EduBox AI" <${process.env.GMAIL_ADDRESS}>`, to: w.email, subject: m.subject, text: m.text, html: m.html }); ok += 1; }
+      catch (e) { bledy.push(e.message); continue; }
+    }
+    await fetch(`https://firestore.googleapis.com/v1/${w.name}`, { method: 'DELETE', headers: { Authorization: `Bearer ${token}` } });
+  }
+  return { ok, bledy };
+}
+
 // Panel: hymn nagrany → jeden mail do każdego, kto zostawił adres przy tej nazwie, i usunięcie zgłoszeń.
 async function handleHymnGotowe(req, res) {
   if (!checkAdminBasicAuth(req)) return res.status(401).json({ error: 'Niepoprawny login lub hasło.' });
@@ -715,17 +731,7 @@ async function handleHymnGotowe(req, res) {
     const wpisy = (await hymnWszystkie(token)).filter((w) => w.klucz === k);
     const link = `https://eduboxpro.pl/hymny-grup.html?grupa=${slug}&utm_source=email&utm_medium=hymn-gotowy`;
     const m = hymnMail(nazwa, link);
-    const transporter = nodemailer.createTransport({ service: 'gmail', auth: { user: process.env.GMAIL_ADDRESS, pass: process.env.GMAIL_APP_PASSWORD } });
-    const wyslane = new Set();
-    let ok = 0; const bledy = [];
-    for (const w of wpisy.slice(0, 40)) {
-      if (w.email && !wyslane.has(w.email)) {
-        wyslane.add(w.email);
-        try { await transporter.sendMail({ from: `"EduBox AI" <${process.env.GMAIL_ADDRESS}>`, to: w.email, subject: m.subject, text: m.text, html: m.html }); ok += 1; }
-        catch (e) { bledy.push(e.message); continue; }
-      }
-      await fetch(`https://firestore.googleapis.com/v1/${w.name}`, { method: 'DELETE', headers: { Authorization: `Bearer ${token}` } });
-    }
+    const { ok, bledy } = await wyslijIUsun(token, wpisy, m);
     return res.status(200).json({ ok: true, wyslano: ok, zgloszen: wpisy.length, bledy });
   } catch (e) {
     return res.status(502).json({ error: e.message });
@@ -753,6 +759,22 @@ async function handleWarsztatBraki(req, res) {
   if (!checkAdminBasicAuth(req)) return res.status(401).json({ error: 'Niepoprawny login lub hasło.' });
   try {
     return res.status(200).json({ ok: true, braki: hymnPogrupuj(await hymnWszystkie(await firestoreToken(), BRAKI_KOLEKCJA)).slice(0, 100) });
+  } catch (e) { return res.status(502).json({ error: e.message }); }
+}
+
+// Panel: dobudowaliśmy brakującą rzecz → jeden mail do tych, którzy zostawili adres, i usunięcie zgłoszeń.
+async function handleWarsztatGotowe(req, res) {
+  if (!checkAdminBasicAuth(req)) return res.status(401).json({ error: 'Niepoprawny login lub hasło.' });
+  const nazwa = warsztatNazwa(req.body && req.body.nazwa), k = String((req.body && req.body.klucz) || '');
+  if (!nazwa || !k) return res.status(400).json({ error: 'Brak nazwy.' });
+  for (const key of ['GMAIL_ADDRESS', 'GMAIL_APP_PASSWORD']) {
+    if (!process.env[key]) return res.status(500).json({ error: `Brak zmiennej ${key} na Vercelu.` });
+  }
+  try {
+    const token = await firestoreToken();
+    const wpisy = (await hymnWszystkie(token, BRAKI_KOLEKCJA)).filter((w) => w.klucz === k);
+    const { ok, bledy } = await wyslijIUsun(token, wpisy, warsztatMail(nazwa));
+    return res.status(200).json({ ok: true, wyslano: ok, zgloszen: wpisy.length, bledy });
   } catch (e) { return res.status(502).json({ error: e.message }); }
 }
 
@@ -847,6 +869,7 @@ export default async function handler(req, res) {
   if (action === 'newsletter-wyslij') return handleNewsletterWyslij(req, res);
   if (action === 'hymn-zgloszenia') return handleHymnZgloszenia(req, res);
   if (action === 'warsztat-braki') return handleWarsztatBraki(req, res);
+  if (action === 'warsztat-gotowe') return handleWarsztatGotowe(req, res);
   if (action === 'kawa-lista') return handleKawaLista(req, res);
   if (action === 'kawa-wyslij') return handleKawaWyslij(req, res);
   if (action === 'hymn-gotowe') return handleHymnGotowe(req, res);

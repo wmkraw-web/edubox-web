@@ -855,6 +855,11 @@
                 try { const d = await apiCall(authHeader, 'warsztat-braki', {}); setStan({ czeka: false, braki: d.braki || [], blad: '' }); }
                 catch (e) { if (e.status === 401) { onAuthError(); return; } setStan(s => ({ ...s, czeka: false, blad: e.message })); }
             };
+            const gotowe = async (b) => {
+                if (!confirm(`Wysłać „już to robimy” do osób z adresem (${b.adresy}) i usunąć zgłoszenia „${b.nazwa}” (${b.liczba})?`)) return;
+                try { const d = await apiCall(authHeader, 'warsztat-gotowe', { nazwa: b.nazwa, klucz: b.klucz }); alert(`Wysłane maile: ${d.wyslano}.${d.bledy && d.bledy.length ? ' Błędy: ' + d.bledy.join('; ') : ''}`); wczytaj(); }
+                catch (e) { if (e.status === 401) { onAuthError(); return; } setStan(s => ({ ...s, blad: e.message })); }
+            };
             return (
                 <div className="bg-slate-900/60 border border-slate-700 rounded-2xl p-5 mb-6">
                     <div className="flex flex-wrap items-center justify-between gap-3 mb-2">
@@ -863,7 +868,7 @@
                     </div>
                     <p className="text-sm text-slate-400 mb-3">Rzeczy, o które nauczyciele prosili NOVĘ, a których jeszcze nie mamy (najczęstsze na górze).</p>
                     {stan.braki && !stan.braki.length && <p className="text-sm text-slate-300">Na razie pusto.</p>}
-                    {stan.braki && stan.braki.length > 0 && <ol className="list-decimal pl-6 space-y-1 text-sm text-slate-200">{stan.braki.map(b => <li key={b.klucz}><b className="text-white">{b.nazwa}</b> – {b.liczba} ×, ostatnio {String(b.ostatnio).slice(0, 10)}</li>)}</ol>}
+                    {stan.braki && stan.braki.length > 0 && <ol className="list-decimal pl-6 space-y-1 text-sm text-slate-200">{stan.braki.map(b => <li key={b.klucz}><b className="text-white">{b.nazwa}</b> – {b.liczba} ×, ostatnio {String(b.ostatnio).slice(0, 10)}{b.adresy > 0 && <>, czeka na wiadomość: {b.adresy}</>} <button onClick={() => gotowe(b)} className="ml-2 underline text-violet-300 hover:text-white">Już to mamy</button></li>)}</ol>}
                     {stan.blad && <p className="text-sm font-bold text-rose-400 mt-3">{stan.blad}</p>}
                 </div>
             );

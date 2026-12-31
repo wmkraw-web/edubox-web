@@ -2,7 +2,7 @@
 const fs = require('fs'), path = require('path'), vm = require('vm'), assert = require('assert');
 const R = path.join(__dirname, '..'), czytaj = (f) => fs.readFileSync(path.join(R, f), 'utf8');
 const g = { console, TextEncoder, btoa, fetch: () => { throw new Error('bez sieci'); }, TextDecoder }; g.window = g; vm.createContext(g);
-for (const f of ['apps.js', 'kalendarz-dane.js', 'warsztat.js']) vm.runInContext(czytaj(f), g);
+for (const f of ['apps.js', 'kalendarz-dane.js', 'asystent-dokumenty.js', 'warsztat.js', 'warsztat-robota.js']) vm.runInContext(czytaj(f), g);
 const W = g.EduWarsztat, APPS = g.EduBoxData.APPS, now = new Date(2027, 0, 5);
 const B = W.wiedza(APPS, [{ id: 'abc', title: 'Dzień Kundelka', opis: 'x', kategoria: 'Przedszkole' }], now);
 
@@ -46,4 +46,33 @@ const S = czytaj('warsztat-strona.js');
 assert(/querySelector\('\.wz-akcje a'\)\.onclick/.test(S), 'klik „Zrób teraz” musi trafiać w przycisk, nie w link do przepisów');
 assert(/braki: b\.map\(\(x\) => x\.co\)/.test(S)); assert(!/localStorage/.test(S)); assert(!/noindex/.test(czytaj('warsztat.html')));
 for (const t of ['112', '116 111', '800 12 12 12']) assert(S.includes(t));
+// 7. Robota na miejscu: każdy dokument, tekst i plansza ma wykonawcę; narzędzia na żywo i płatne zostają linkiem
+const Rb = g.EduWarsztatRobota, z = (id) => B.find((b) => b.id === id), jak = (id) => { assert(z(id), 'nie ma ' + id); return Rb.sposob(z(id)); };
+for (const b of B.filter((x) => /asystent-pedagoga\.html\?doc=/.test(x.id))) assert.strictEqual(Rb.sposob(b), 'dokument', b.id);
+assert.deepStrictEqual(['r:tekst', 'n:eduscenariusz.html', 'n:eduocena.html?okres=srodroczna', 'n:edutik.html'].map(jak), Array(4).fill('tekst'));
+assert.deepStrictEqual(['r:obraz', 'n:edugazetka.html', 'n:edugenerator.html', 'n:magiccolor.html'].map(jak), Array(4).fill('plansze'));
+assert.strictEqual(jak('n:eduwizualizator.html?mode=steps'), 'plansze'); assert.strictEqual(jak('n:eduwizualizator.html?mode=tokens'), null);
+{ const k = Rb.projekt(JSON.stringify({ plansze: [...Array(8)].map((_, i) => ({ uklad: 'karta', tytul: `${i + 1}. Krok`, rysunek: 'x' })) })); assert.strictEqual(Rb.planszeHtml(k).split('page-break').length, 2); assert(/<div><b>D<\/b><b>Z<\/b><b>I<\/b><b>E<\/b><b>Ń<\/b><\/div>/.test(Rb.planszaHtml({ uklad: 'litery', tytul: 'Dzień Babci' }, k.kolory))); }
+assert.deepStrictEqual(['n:edustoper.html', 'n:edupdf.html', 'n:eduprawo.html', 'p:babcia', 'f:mp3', 'k:abc'].map(jak), Array(6).fill(null));
+for (const b of B) if (!Rb.sposob(b)) assert(b.url, 'rzecz bez wykonawcy i bez adresu: ' + b.id);
+assert(/n:.*\n|r:tekst \| Dowolny tekst/.test(I) && I.includes('r:obraz'));
+// Dokument o dziecku korzysta z instrukcji z przepisami, a odpowiedzi nauczyciela trafiają do danych
+const zl = { opis: 'IPET dla ucznia klasy 2', odpowiedzi: [{ pytanie: 'Z czym ma trudność?', odpowiedz: 'hałas na przerwach' }], fakty: { wiek: 'klasa 2' }, klasa: 'etap=sp1&klasa=2&' };
+g.URLSearchParams = URLSearchParams;
+assert(/PEŁNE treści/.test(Rb.zapytanieTekst({ co: 'Scenariusz', zrodlo: z('n:edukalendarz.html') }, zl).system));
+const di = Rb.zapytanieDokument({ co: 'IPET', wpisz: '', zrodlo: z('n:asystent-pedagoga.html?doc=ipet') }, zl);
+assert(/§ 6 ust\. 1/.test(di.system) && /hałas na przerwach/.test(di.prompt) && /klasy I–III/.test(di.prompt) && di.model === 'strong');
+const dw = Rb.zapytanieDokument({ co: 'IPWW', wpisz: '', zrodlo: z('n:asystent-pedagoga.html?doc=ipww') }, { opis: 'x', fakty: { wiek: '4 lata' } });
+assert(/INDYWIDUALNY PROGRAM WCZESNEGO/.test(dw.system));
+assert(/wymagań podstawy programowej/.test(Rb.zapytanieTekst({ co: 'Ocena', zrodlo: z('n:eduocena.html?okres=roczna') }, zl).system));
+for (const q of [Rb.zapytanieTekst({ co: 'Opis', zrodlo: z('r:tekst') }, zl), Rb.zapytaniePlansze({ co: 'Plakat', zrodlo: z('r:obraz') }, zl)]) assert(/Nie kopiuj układu/.test(q.system) && !/undefined/.test(q.system + q.prompt));
+// Projekt plansz: złe kolory i układy są zastępowane, tekst nie wstrzyknie znaczników, obrazek tylko z https
+const pr = Rb.projekt('{"opis_stylu":"snowy","kolory":["red","#112233"],"plansze":[{"uklad":"inny","tytul":"Miś <img onerror=x>","tekst":"a","rysunek":"bear"}]}');
+assert.strictEqual(pr.plansze[0].uklad, 'plakat'); assert.strictEqual(pr.kolory[1], '#112233'); assert(/^#/.test(pr.kolory[0]));
+pr.plansze[0].url = 'javascript:alert(1)'; const ph = Rb.planszeHtml(pr); assert(!/<img/.test(ph) && !/javascript/.test(ph)); assert.throws(() => Rb.projekt('nic'));
+// Pytania: otwarte (bez gotowych odpowiedzi) przechodzą, najwyżej cztery
+const py = W.plan(['{"t":"start","odpowiedz":"x","tytul":"y"}', ...Array(6).fill(0).map((_, i) => `{"t":"pytanie","pytanie":"P${i}?","odpowiedzi":[]}`)].join('\n'), B); assert.strictEqual(py.pytania.length, 4);
+// Pismo nauczyciela nie jest zapamiętywane, a skrypty strony są wczytane przed użyciem
+assert(/delete w\.zl\.pismo/.test(S)); const H = czytaj('warsztat.html');
+for (const [a, b] of [['/asystent-dokumenty.js', '/warsztat-robota.js'], ['/doc-tools.js', '/warsztat-robota.js'], ['/warsztat-robota.js', '/warsztat-strona.js']]) assert(H.includes(a) && H.indexOf(a) < H.indexOf(b), a);
 console.log(`[Warsztat] OK – NOVA zna ${APPS.length} narzędzi, instrukcja ${I.length} znaków`);
