@@ -88,9 +88,9 @@ ${RAMY}`;
 
 UKŁADY: "plakat" (tytuł, duży obrazek, krótki tekst), "dyplom" (jeden wzór z miejscem na imię), "zaproszenie" (dwa takie same na kartce), "litery" (duże litery napisu do wycięcia, bez obrazka), "kolorowanka" (sam rysunek konturowy), "karta" (mały obrazek z podpisem do 4 słów, po sześć na stronie: plan dnia lub uroczystości krok po kroku, zasady, karty do rozcięcia, memory, emocje; „tekst” zostaw pusty).
 ILE: zrób dokładnie to, o co chodzi. Plakat, dyplom, zaproszenie, medal, kolorowanka = 1 plansza, chyba że nauczyciel podał liczbę. Gazetka = "litery" z tytułem i 3–4 plakaty. Najwyżej 6 plansz, a kart najwyżej 8. Plan krok po kroku i zasady to zawsze karty, z numerem w tytule („1. Powitanie”).
-TEKSTY: poprawna polszczyzna, tytuł do 6 słów, tekst do 35 słów, w dyplomie i zaproszeniu do 45. Data i miejsce, których nie znasz: [uzupełnij: data], [uzupełnij: godzina], [uzupełnij: miejsce]. Tekst mówi do odbiorcy, a nie do nauczyciela: bez uwag, jak użyć planszy. Dyplom ma już linie na imię, datę i podpis, więc nie pisz o nich w tekście.
+TEKSTY: adresat dokładnie taki, jak w zleceniu, poprawna polszczyzna, tytuł do 6 słów, tekst do 35 słów, w dyplomie i zaproszeniu do 45. Data i miejsce, których nie znasz: [uzupełnij: data], [uzupełnij: godzina], [uzupełnij: miejsce]. Tekst mówi do odbiorcy, a nie do nauczyciela: bez uwag, jak użyć planszy. Dyplom ma już linie na imię, datę i podpis, więc nie pisz o nich w tekście.
 STYL: jeden dla całości. "opis_stylu" po angielsku, do 25 słów (nastrój, światło, motyw przewodni), "kolory": trzy kolory #rrggbb: ciemny do napisów, żywy na ramkę, bardzo jasny na tło.
-RYSUNEK: po angielsku, do 45 słów, jedna czytelna scena, główna postać na środku, bez tekstu, bez znanych postaci i znaków. Zwierzęta i rośliny pokazuj zgodnie z prawdą.
+RYSUNEK: po angielsku, do 45 słów, jedna czytelna scena, główna postać na środku, zgodna z tytułem i adresatem. Osoby nazywaj jednoznacznie i z wyglądem (dziadek: "elderly grandfather, a man with a grey beard", babcia: "elderly grandmother, a woman"), nigdy "grandparent"; nie dodawaj dorosłych, których nie ma w zleceniu. Pora roku pasuje do okazji (Dzień Babci i Dziadka to zima). Bez tekstu, bez znanych postaci i znaków. Zwierzęta i rośliny pokazuj zgodnie z prawdą.
 
 ${RAMY}
 
