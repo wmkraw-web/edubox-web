@@ -6,6 +6,7 @@ import { YEAR_CODE_PATTERN, yearCodeUntil, BONUS_CODE_PATTERN, BONUS_SHEETS, bon
 import { KOLEKCJA as LICZNIKI_KOLEKCJA, poprawnyKlucz, commitBody as licznikCommit, zDokumentu as licznikZDokumentu } from './_lib/liczniki.js';
 import { sekret as newsletterSekret, tokenOk as newsletterTokenOk, sprawdzTresc as newsletterSprawdz, zbudujMail as newsletterMail } from './_lib/newsletterMail.js';
 import { KOLEKCJA as HYMN_KOLEKCJA, zgloszenie as hymnZgloszenie, zDokumentu as hymnZDokumentu, pogrupuj as hymnPogrupuj, klucz as hymnKlucz, nazwaGrupy as hymnNazwa, mailGotowe as hymnMail } from './_lib/hymny.js';
+import { KOLEKCJA as BRAKI_KOLEKCJA, braki as warsztatBraki } from './_lib/warsztat.js';
 import { KOLEKCJA as NEWSLETTER_KOLEKCJA, STARA_KOLEKCJA as NEWSLETTER_STARA, docId as newsletterDocId, signupData, fromDocument as newsletterFromDocument } from './_lib/newsletter.js';
 import { signedGetUrl, allowedOrigin, isPreviewPath, isUploadPath, sanitizePakiet, toFields, FIRESTORE_DOCS, KATALOG_PATH, DOC_ID } from './_lib/materialy.js';
 
@@ -649,11 +650,11 @@ async function handleCoffeeManual(req, res) {
 }
 
 // ---- Hymny grup (od 18.12.2026) – opis w api/_lib/hymny.js ----
-async function hymnWszystkie(token) {
+async function hymnWszystkie(token, kolekcja = HYMN_KOLEKCJA) {
   const out = [];
   let pageToken = '';
   for (let i = 0; i < 20; i += 1) {
-    const r = await fetch(`${FIRESTORE_DOCS}/${HYMN_KOLEKCJA}?pageSize=300${pageToken ? `&pageToken=${encodeURIComponent(pageToken)}` : ''}`, { headers: { Authorization: `Bearer ${token}` } });
+    const r = await fetch(`${FIRESTORE_DOCS}/${kolekcja}?pageSize=300${pageToken ? `&pageToken=${encodeURIComponent(pageToken)}` : ''}`, { headers: { Authorization: `Bearer ${token}` } });
     if (!r.ok) throw new Error(`Odczyt zgłoszeń: HTTP ${r.status}`);
     const d = await r.json();
     out.push(...(d.documents || []).map(hymnZDokumentu));
@@ -731,6 +732,30 @@ async function handleHymnGotowe(req, res) {
   }
 }
 
+// ---- Warsztat Nauczyciela (od 31.12.2026) – opis w api/_lib/warsztat.js ----
+async function handleWarsztatBrak(req, res) {
+  if (isRateLimited(req, { name: 'warsztat-brak', windowMs: 60 * 60 * 1000, max: 40 })) return res.status(429).json({ error: 'Za dużo zgłoszeń.' });
+  const lista = warsztatBraki(req.body, new Date());
+  if (!lista.length) return res.status(200).json({ ok: true, zapisano: 0 });
+  try {
+    const token = await firestoreToken();
+    for (const b of lista) {
+      const r = await fetch(`${FIRESTORE_DOCS}/${BRAKI_KOLEKCJA}`, { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ fields: toFields(b) }) });
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    }
+  } catch (e) {
+    console.error('warsztat-brak error', e && e.message);
+    return res.status(502).json({ error: 'Nie udało się zapisać.' });
+  }
+  return res.status(200).json({ ok: true, zapisano: lista.length });
+}
+async function handleWarsztatBraki(req, res) {
+  if (!checkAdminBasicAuth(req)) return res.status(401).json({ error: 'Niepoprawny login lub hasło.' });
+  try {
+    return res.status(200).json({ ok: true, braki: hymnPogrupuj(await hymnWszystkie(await firestoreToken(), BRAKI_KOLEKCJA)).slice(0, 100) });
+  } catch (e) { return res.status(502).json({ error: e.message }); }
+}
+
 // ---- Wspierający z buycoffee.to: jednorazowa wiadomość (np. życzenia), od 21.12.2026 ----
 // Adresy z arkusza Coffee_Codes – osoby podały je przy płatności, więc piszemy do nich tylko pojedyncze
 // podziękowania z panelu, nigdy nie dopisujemy ich do listy mailingowej.
@@ -795,6 +820,7 @@ export default async function handler(req, res) {
   // Licznik ma własny, luźniejszy limit – wspólny limit kodów (20 / 10 min) blokowałby całą szkołę za jednym IP.
   if (req.body && req.body.action === 'licznik') return handleLicznik(req, res);
   if (req.body && req.body.action === 'hymn-zglos') return handleHymnZglos(req, res);
+  if (req.body && req.body.action === 'warsztat-brak') return handleWarsztatBrak(req, res);
 
   // Endpoint sprawdza kody PRO (i, dla akcji materialy-*, chroni pliki płatne) - bez limitu
   // zapytań ktoś mógłby próbować "zgadnąć" PREMIUM_CODE skryptem wysyłającym tysiące prób.
@@ -820,6 +846,7 @@ export default async function handler(req, res) {
   if (action === 'newsletter-usun') return handleNewsletterUsun(req, res);
   if (action === 'newsletter-wyslij') return handleNewsletterWyslij(req, res);
   if (action === 'hymn-zgloszenia') return handleHymnZgloszenia(req, res);
+  if (action === 'warsztat-braki') return handleWarsztatBraki(req, res);
   if (action === 'kawa-lista') return handleKawaLista(req, res);
   if (action === 'kawa-wyslij') return handleKawaWyslij(req, res);
   if (action === 'hymn-gotowe') return handleHymnGotowe(req, res);

@@ -135,6 +135,7 @@ module.exports = {
     { path: 'podopieczni.html', reason: 'Prywatna zaszyfrowana Teczka podopiecznych (dane dzieci tylko w przeglądarce)' },
     { path: 'swieta.html', reason: 'Życzenia świąteczne z filmem – link tylko z maili i postów (sezonowa)' },
     { path: 'hymny-grup.html', reason: 'Hymny grup – noindex do czasu nagrania pierwszych piosenek (potem przenieść do publicPages)' },
+    { path: 'warsztat.html', reason: 'Warsztat Nauczyciela – wersja próbna, noindex do startu (potem przenieść do publicPages)' },
     { path: 'zdrowie.html', reason: 'Prywatna zaszyfrowana kartoteka zdrowia właściciela (Basic Auth, dane tylko w przeglądarce)' },
   ],
   robotsDisallow: [

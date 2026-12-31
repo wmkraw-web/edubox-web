@@ -326,6 +326,24 @@
             review: { row: 8, frames: 6, fps: 6 }
         };
 
+        // Warsztat Nauczyciela: pliki kafla ładują się dopiero w podglądzie, więc zwykła strona nic nie traci na szybkości.
+        const PODGLAD_WARSZTAT = new URLSearchParams(window.location.search).get('podglad') === 'warsztat';
+        function WarsztatKafel() {
+            const ref = useRef(null);
+            useEffect(() => {
+                const dodaj = (tag, atr) => new Promise((ok) => { const e = Object.assign(document.createElement(tag), atr); e.onload = ok; e.onerror = ok; document.head.appendChild(e); });
+                Promise.all([
+                    dodaj('link', { rel: 'stylesheet', href: '/warsztat.css?v=1' }),
+                    dodaj('link', { rel: 'stylesheet', href: 'https://fonts.googleapis.com/css2?family=Patrick+Hand&display=swap' }),
+                    dodaj('script', { src: '/warsztat-kafel.js?v=1' })
+                ]).then(() => {
+                    if (!ref.current || !window.EduWarsztatKafel) return;
+                    window.EduWarsztatKafel(ref.current, { onWyslij: (t) => { try { sessionStorage.setItem('eduboxWarsztatStart', t); } catch (e) {} window.location.href = '/warsztat.html'; } });
+                });
+            }, []);
+            return <div ref={ref} style={{ minHeight: 420 }}></div>;
+        }
+
         function NovaAvatar({ state = 'idle', size = 48, trackPointer = false, className = '' }) {
             const canvasRef = useRef(null);
             const pointerRef = useRef(null);
@@ -1490,8 +1508,10 @@ const closeAnnouncement = () => {
                         </div>
                     )}
 
+                    {/* WARSZTAT NAUCZYCIELA – wersja próbna: duży kafel z NOVĄ widać tylko pod adresem /?podglad=warsztat (do decyzji właściciela). */}
+                    {PODGLAD_WARSZTAT && <div className="max-w-7xl mx-auto px-4 md:px-6 pt-28 md:pt-36 relative z-10"><WarsztatKafel /></div>}
                     {/* HERO & VIDEO ASSISTANT */}
-                    <header className="relative pt-32 pb-20 md:pt-48 md:pb-24 px-6 z-10">
+                    <header className={`relative ${PODGLAD_WARSZTAT ? 'pt-12 md:pt-16' : 'pt-32 md:pt-48'} pb-20 md:pb-24 px-6 z-10`}>
                         <div className="max-w-7xl mx-auto flex flex-col md:flex-row items-center gap-12 md:gap-8">
                             
                             {/* Lewa Strona - Tekst i Szukajka */}

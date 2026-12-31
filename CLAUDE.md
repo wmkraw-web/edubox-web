@@ -1044,6 +1044,17 @@ reguły raport krzyczałby o aktach, które są w porządku. Nowy plik cytujący
 - Do sprawdzenia na prawdziwym iPhonie: EduDyplom Wideo (nagrywanie MP4 w Safari).
 - Wpisy w Giełdach EduBajki/EduKasi (AAC) sprzed 8.10.2026 mogą zawierać imiona – ewentualny przegląd w konsoli Firebase.
 
+**Warsztat Nauczyciela (`warsztat.html`, od 31.12.2026 – WERSJA PRÓBNA, noindex, bez linków; duży kafel na stronie głównej tylko pod
+`/?podglad=warsztat`):** nauczyciel pisze, czego potrzebuje, NOVA układa zestaw: narzędzia, darmowe materiały, pakiety, filmy z zyczeniazimieniem.pl
+i **to, czego nie mamy**. Mózg w `warsztat.js` (`window.EduWarsztat`): wiedza z `apps.js` + `UMIE` (co narzędzie naprawdę robi, gdy opis kafelka tego
+nie mówi) + `KROTKO` (jednowierszowe pole) + `MATERIALY`/`PLATNE` (z datami końca) + pakiety z Firestore. **Nowe narzędzie jest znane od razu;
+gdy robi coś nieoczywistego, dopisz je do `UMIE`.** Model `strong` ze strumieniem, odpowiedź = linie JSON (`czytnik` dokłada kartki na bieżąco; zmyślone
+id → „tego jeszcze nie mamy”); gpt-5.4-mini uznawał za braki rzeczy, które mamy. Kafel: `warsztat-kafel.js` + `warsztat.css`, strona: `warsztat-strona.js`,
+plan tylko w `sessionStorage`. Kartka otwiera narzędzie z `?z=warsztat` → `global-core.js` ładuje `warsztat-pasek.js` („co wpisać”, „Wstaw do pola”, powrót).
+Braki: akcja `warsztat-brak` (sama ogólna nazwa, nigdy opis nauczyciela) → kolekcja `warsztat_braki` → karta w `panel-materialy.html`. Zdjęcie wzoru lub
+pisma: `/api/describe-image` `mode: 'warsztat'`. Wycena `CENNIK` 19/29 zł tylko za rzeczy do sali; **dokumentów o dziecku nie robimy na zamówienie**.
+Zamawianie zestawu jeszcze wyłączone. Start: `publicPages`, zdjąć `noindex`, usunąć warunek `PODGLAD_WARSZTAT`, `seo:sitemap`, `static:generate`. Testy: `warsztat:check`.
+
 **Przegląd wszystkich narzędzi (30.12.2026):** każda strona otwarta i przeklikana w przeglądarce (komputer 1366 px i telefon
 375 px), generowanie na udawanych odpowiedziach AI, Word, druk, kopiowanie. Co zostało w kodzie jako zasada:
 - *Zwrot użycia:* gdy zapytanie do AI się nie uda, `global-core.js` sam oddaje darmowe użycie (`noteCharge`/`settleCharge`, 8 s od pobrania).

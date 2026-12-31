@@ -765,3 +765,8 @@ if (typeof window !== 'undefined' && !window.__eduboxGenerationFetchTrackerV1) {
     Object.defineProperty(window, '__eduboxGenerationFetchTrackerV1', { value: true });
 }
 
+
+// Narzędzie otwarte z Warsztatu Nauczyciela (warsztat.html): pasek „co wpisać” i powrót do zestawu.
+if (new URLSearchParams(window.location.search).get('z') === 'warsztat') {
+    const s = document.createElement('script'); s.src = '/warsztat-pasek.js?v=1'; document.head.appendChild(s);
+}

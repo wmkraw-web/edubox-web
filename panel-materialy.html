@@ -847,6 +847,28 @@
             );
         }
 
+        // Warsztat Nauczyciela (api/_lib/warsztat.js): rzeczy, o które proszono, a których EduBox jeszcze nie ma.
+        function WarsztatBraki({ authHeader, onAuthError }) {
+            const [stan, setStan] = useState({ czeka: false, braki: null, blad: '' });
+            const wczytaj = async () => {
+                setStan(s => ({ ...s, czeka: true, blad: '' }));
+                try { const d = await apiCall(authHeader, 'warsztat-braki', {}); setStan({ czeka: false, braki: d.braki || [], blad: '' }); }
+                catch (e) { if (e.status === 401) { onAuthError(); return; } setStan(s => ({ ...s, czeka: false, blad: e.message })); }
+            };
+            return (
+                <div className="bg-slate-900/60 border border-slate-700 rounded-2xl p-5 mb-6">
+                    <div className="flex flex-wrap items-center justify-between gap-3 mb-2">
+                        <h2 className="text-lg font-black text-white">🧰 Warsztat – czego nam brakuje</h2>
+                        <button onClick={wczytaj} disabled={stan.czeka} className="bg-violet-600 hover:bg-violet-500 disabled:opacity-60 text-white font-bold px-4 py-2 rounded-xl text-sm">{stan.czeka ? 'Wczytuję…' : 'Pokaż braki'}</button>
+                    </div>
+                    <p className="text-sm text-slate-400 mb-3">Rzeczy, o które nauczyciele prosili NOVĘ, a których jeszcze nie mamy (najczęstsze na górze).</p>
+                    {stan.braki && !stan.braki.length && <p className="text-sm text-slate-300">Na razie pusto.</p>}
+                    {stan.braki && stan.braki.length > 0 && <ol className="list-decimal pl-6 space-y-1 text-sm text-slate-200">{stan.braki.map(b => <li key={b.klucz}><b className="text-white">{b.nazwa}</b> – {b.liczba} ×, ostatnio {String(b.ostatnio).slice(0, 10)}</li>)}</ol>}
+                    {stan.blad && <p className="text-sm font-bold text-rose-400 mt-3">{stan.blad}</p>}
+                </div>
+            );
+        }
+
         function Liczniki({ authHeader, onAuthError }) {
             const [stan, setStan] = useState({ status: 'idle', liczniki: [], blad: '' });
             const wczytaj = async () => {
@@ -1139,7 +1161,7 @@
                                 </p>
                             </div>
                             <Liczniki authHeader={authHeader} onAuthError={() => setAuthHeader(null)} />
-                            <HymnyZgloszenia authHeader={authHeader} onAuthError={() => setAuthHeader(null)} />
+                            <HymnyZgloszenia authHeader={authHeader} onAuthError={() => setAuthHeader(null)} /> <WarsztatBraki authHeader={authHeader} onAuthError={() => setAuthHeader(null)} />
                             <KodKawaRecznie authHeader={authHeader} onAuthError={() => setAuthHeader(null)} />
                             <ListaMailingowa authHeader={authHeader} onAuthError={() => setAuthHeader(null)} />
                             <WiadomoscDoListy authHeader={authHeader} onAuthError={() => setAuthHeader(null)} />
