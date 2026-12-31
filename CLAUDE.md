@@ -7,6 +7,11 @@ Wsparcie finansowe przedstawiane jako "dziękuję", nigdy jako "kup teraz".
 
 ## Architektura i stos technologiczny
 
+**Repo zostaje publiczne (sprawdzone 31.12.2026):** Vercel Hobby nie publikuje z prywatnego repo commitów, których autorem nie jest
+właściciel konta (a większość robi Claude i `github-actions[bot]`), a pętla `coffee-check.yml` zjadłaby darmowe minuty Actions w kilka dni.
+Dlatego: w kodzie, testach, komentarzach i opisach commitów **żadnych danych prywatnych**. Po scaleniu gałęzi usuwaj ją – 31.12.2026
+skasowaliśmy 59 starych. Historia sprzed 31.12.2026 ma nowe numery commitów; pełna kopia jest u właściciela na komputerze.
+
 **Frontend** — brak build stepu. Każda strona `*.html` w katalogu głównym to
 samodzielny plik: React 18 (UMD z unpkg) + Babel Standalone (transpiluje JSX
 w przeglądarce, `<script type="text/babel">`) + Tailwind CSS (CDN) + Phosphor
