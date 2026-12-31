@@ -12,6 +12,7 @@
     if (!z) return null;
     if (z.id === 'r:tekst') return 'tekst';
     if (z.id === 'r:obraz') return 'plansze';
+    if (z.id === 'r:gra') return 'gra';
     if (KARTY.test(z.url)) return 'plansze';
     if (z.rodzaj !== 'narzedzie' || NA_ZYWO.test(z.url)) return null;
     if (/^asystent-pedagoga\.html\?doc=/.test(z.url)) return 'dokument';
@@ -182,6 +183,12 @@ Zwróć wyłącznie JSON: {"opis_stylu":"…","kolory":["#…","#…","#…"],"p
       if (st) for (const x of w.plansze) { const b = st.plansze.find((y) => y.url && y.rysunek === x.rysunek && (y.uklad === 'kolorowanka') === (x.uklad === 'kolorowanka')); if (b) x.url = b.url; }
       onZmiana(w); return narysuj(w, onZmiana);
     }
+    if (jak === 'gra') {
+      const Gr = global.EduWarsztatGra, raz = async () => Gr.czytaj((await DT.streamChat(Gr.zapytanie(kontekst(p, s), st ? { gra: st.gra, prosba: popraw.prosba } : null), () => {})).text);
+      // Gdy gra wyszła niepełna (sprawdzanie wyrzuciło błędne pytania), układamy ją drugi raz. To nadal jedna rzecz z limitu.
+      const gra = await zLimitem('tekst', async () => { let a = null; try { a = await raz(); } catch (e) { if (e.message !== 'gra') throw e; } if (a && (a.typ !== 'quiz' || st || a.pytania.length > 4)) return a; try { const b = await raz(); return a && b.typ === 'quiz' && b.pytania.length < a.pytania.length ? a : b; } catch (e) { if (a) return a; throw e; } });
+      const w = { rodzaj: 'gra', gra }; onZmiana(w); return w;
+    }
     const z = (jak === 'dokument' ? zapytanieDokument : zapytanieTekst)(p, s, st ? { html: st.html, prosba: popraw.prosba } : null);
     const naHtml = (t) => DT.markPlaceholders(oczysc(DT.normalize(t)));
     const r = await zLimitem('tekst', () => DT.streamChat(z, (t) => { if (t.trim()) onZmiana({ rodzaj: 'html', html: naHtml(t), trwa: true }); }));
@@ -194,7 +201,7 @@ Zwróć wyłącznie JSON: {"opis_stylu":"…","kolory":["#…","#…","#…"],"p
   async function kodPro(kod) { const ok = await global.EduBoxCore.verifyPremiumCode(kod); if (ok) localStorage.setItem('eduboxProStatus', 'PRO'); return ok; }
 
   // Uczciwa zapowiedź czasu, zmierzona 31.12.2026: dokument ok. 1,5 min, scenariusz ponad 2 min, reszta kilkanaście sekund.
-  const ileTrwa = (z) => sposob(z) === 'dokument' ? 'Piszę cały dokument. To potrwa około 2 minut.' : /^(edukalendarz|eduscen)/.test(z.url) ? 'Piszę cały scenariusz z tekstami. To potrwa 2–3 minuty.' : sposob(z) === 'plansze' ? 'Projektuję i rysuję. To potrwa do minuty.' : 'Piszę. To potrwa kilkanaście sekund.';
+  const ileTrwa = (z) => sposob(z) === 'gra' ? 'Układam grę i sprawdzam odpowiedzi. To potrwa kilkanaście sekund.' : sposob(z) === 'dokument' ? 'Piszę cały dokument. To potrwa około 2 minut.' : /^(edukalendarz|eduscen)/.test(z.url) ? 'Piszę cały scenariusz z tekstami. To potrwa 2–3 minuty.' : sposob(z) === 'plansze' ? 'Projektuję i rysuję. To potrwa do minuty.' : 'Piszę. To potrwa kilkanaście sekund.';
 
   global.EduWarsztatRobota = { ileTrwa, sposob, zasady, kontekst, zapytanieTekst, zapytanieDokument, zapytaniePlansze, zapytanieObraz, projekt, planszaHtml, planszeHtml, luki, oczysc, wykonaj, narysuj, kodPro };
 })(typeof window === 'undefined' ? globalThis : window);

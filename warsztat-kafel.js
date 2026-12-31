@@ -16,12 +16,13 @@
     return { stan(x) { s = x; } };
   }
 
-  const PRZYKLADY = ['Za trzy tygodnie Dzień Babci, mam 5-latki i zero pomysłu…', 'Opis niedźwiedzia dla pięciolatków, ma być ciekawie', 'Nowa gazetka na zimę, coś w klimacie lasu', 'IPET dla ucznia klasy 2, mam orzeczenie', 'Jutro zastępstwo w 5b, nic nie mam'];
+  const PRZYKLADY = ['Za trzy tygodnie Dzień Babci, mam 5-latki i zero pomysłu…', 'Opis niedźwiedzia dla pięciolatków, ma być ciekawie', 'Gra na tablicę o zwierzętach dla 5-latków', 'Nowa gazetka na zimę, coś w klimacie lasu', 'IPET dla ucznia klasy 2, mam orzeczenie', 'Jutro zastępstwo w 5b, nic nie mam'];
   const TASMY = [
     ['Dzień Babci i Dziadka', 'Zbliża się Dzień Babci i Dziadka. Potrzebuję całego zestawu na uroczystość w grupie: ', '2027-01-22'],
     ['Bal karnawałowy', 'Organizuję bal karnawałowy dla dzieci w wieku ', '2027-02-09'],
     ['Dzień Matki lub Rodziny', 'Przygotowuję Dzień Matki dla ', '2027-06-20'],
     ['Oceny na półrocze', 'Muszę napisać oceny opisowe na półrocze dla klasy ', '2027-02-15'],
+    ['Gra na tablicę', 'Zrób grę na tablicę interaktywną na temat '],
     ['Nowa gazetka', 'Chcę zrobić nową gazetkę na temat '],
     ['Opis lub ciekawostki', 'Napisz dla dzieci w wieku '],
     ['WOPFU i IPET', 'Muszę przygotować WOPFU i IPET dla ucznia '],

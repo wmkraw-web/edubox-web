@@ -1,7 +1,7 @@
 // Strona warsztat.html: zlecenie → (pytania, gdy trzeba) → gotowe rzeczy na miejscu. Robi je warsztat-robota.js.
 // Dane tylko w sessionStorage tej karty.
 (function () {
-  const W = window.EduWarsztat, R = window.EduWarsztatRobota, DT = window.EduDocTools, $ = (i) => document.getElementById(i), PAM = 'eduboxWarsztat';
+  const W = window.EduWarsztat, R = window.EduWarsztatRobota, G = window.EduWarsztatGra, DT = window.EduDocTools, $ = (i) => document.getElementById(i), PAM = 'eduboxWarsztat';
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const nb = (s) => esc(s).replace(/(^|[\s(„])([aiouwzAIOUWZ]) /g, '$1$2&nbsp;');
   const pamietaj = (k, v) => { try { sessionStorage.setItem(k, typeof v === 'string' ? v : JSON.stringify(v)); } catch (e) {} };
@@ -22,9 +22,10 @@
     karty: ['#dff4e4', '<g transform="rotate(-9 40 45)"><rect x="12" y="16" width="38" height="54" rx="5" fill="#fff"/><circle cx="31" cy="43" r="11" fill="#4b8fe2"/></g><g transform="rotate(8 62 45)"><rect x="48" y="16" width="38" height="54" rx="5" fill="#fff"/><path d="M67 30l5 10 11 1-8 8 2 11-10-5-10 5 2-11-8-8 11-1z" fill="#ffd23f"/></g>'],
     plan: ['#e2f3f0', '<rect x="10" y="6" width="80" height="76" rx="4" fill="#fff"/><g stroke-width="4" stroke-linecap="round"><path d="M20 22l5 5 8-10M20 42l5 5 8-10" stroke="#3aa583" fill="none"/><rect x="20" y="58" width="12" height="12" rx="2" fill="none" stroke="#b7c3cf" stroke-width="3"/><path d="M42 23h38M42 43h30M42 64h34" stroke="#b7c3cf"/></g>'],
     wiadomosc: ['#ffeccc', '<rect x="4" y="16" width="92" height="56" rx="6" fill="#fff"/><path d="M6 20l44 32 44-32" stroke="#e08a00" stroke-width="4" fill="none"/>'],
+    gra: ['#d9efe9', '<rect x="4" y="8" width="92" height="60" rx="5" fill="#1b2a28"/><rect x="9" y="13" width="82" height="50" fill="#14665a"/><rect x="15" y="19" width="19" height="17" rx="3" fill="#ffd23f"/><rect x="40" y="19" width="19" height="17" rx="3" fill="#fffdf6"/><rect x="65" y="19" width="19" height="17" rx="3" fill="#ffd23f"/><rect x="15" y="41" width="19" height="17" rx="3" fill="#fffdf6"/><rect x="40" y="41" width="19" height="17" rx="3" fill="#ffd23f"/><rect x="65" y="41" width="19" height="17" rx="3" fill="#d6453d"/><path d="M36 68l-6 16M64 68l6 16" stroke="#1b2a28" stroke-width="4"/>'],
     rysunek: ['#fde5f3', '<rect x="14" y="4" width="72" height="78" rx="3" fill="#fff"/><g fill="none" stroke="#1b2a28" stroke-width="2.5"><circle cx="50" cy="36" r="14"/><circle cx="38" cy="22" r="6"/><circle cx="62" cy="22" r="6"/><path d="M36 50q-8 22 14 22t14-22"/></g><g transform="rotate(35 82 66)"><rect x="77" y="38" width="9" height="36" fill="#d6453d"/><path d="M77 74h9l-4.500 9z" fill="#f3e2ac"/></g>']
   };
-  const RODZAJ = [[/^f:.*piosenka/, 'piosenka'], [/^f:|dyplom\.html|podsumowanie|studio/, 'film'], [/edutik|edurymy/, 'piosenka'], [/edugazetka|edudekorator/, 'gazetka'], [/magicletters/, 'litery'], [/edugenerator|edudyplomy|edumalarz/, 'dyplom'], [/eduplakat/, 'plakat'], [/magiccolor|edubajka|edukomiks|okienka/, 'rysunek'], [/edudialog\.html\?mode=nvc|rodzic|podziek/, 'wiadomosc'], [/edufiszki|edugry|edubystrzak|wizualizator|symbol|piktogram|chunk|edukasia|motywator|escape/, 'karty'], [/kalendarz|scenariusz|lekcja|wakacje|zastepstwo|wycieczka|sensory|tus|edusos|^k:|^p:/, 'plan']];
+  const RODZAJ = [[/^r:gra/, 'gra'], [/^f:.*piosenka/, 'piosenka'], [/^f:|dyplom\.html|podsumowanie|studio/, 'film'], [/edutik|edurymy/, 'piosenka'], [/edugazetka|edudekorator/, 'gazetka'], [/magicletters/, 'litery'], [/edugenerator|edudyplomy|edumalarz/, 'dyplom'], [/eduplakat/, 'plakat'], [/magiccolor|edubajka|edukomiks|okienka/, 'rysunek'], [/edudialog\.html\?mode=nvc|rodzic|podziek/, 'wiadomosc'], [/edufiszki|edugry|edubystrzak|wizualizator|symbol|piktogram|chunk|edukasia|motywator|escape/, 'karty'], [/kalendarz|scenariusz|lekcja|wakacje|zastepstwo|wycieczka|sensory|tus|edusos|^k:|^p:/, 'plan']];
   const mini = (z) => { const r = (RODZAJ.find(([w]) => w.test(z.id)) || [0, 'dokument'])[1]; return `<div class="wz-mini" style="--t:${M[r][0]}"><svg viewBox="0 0 100 88" aria-hidden="true">${M[r][1]}</svg></div>`; };
 
   const skad = (z) => z.rodzaj === 'film' || z.rodzaj === 'pakiet' ? `<b class="pl">${z.cena} zł</b> · ${z.rodzaj === 'film' ? 'robimy na zamówienie' : 'gotowy pakiet do pobrania'}` : z.pro ? '<b>dla wspierających</b> · gotowe do druku' : z.rodzaj === 'material' ? '<b>0 zł</b> · gotowe, wystarczy otworzyć' : `<b>0 zł</b> · ${esc(z.co)}`;
@@ -82,7 +83,7 @@
   function nieMa() {
     const el = $('nieMa'), P = stan.plan; el.innerHTML = ''; if (!P || P.pilne || $('pytania').firstChild || P.braki.length) return;
     const pusto = !P.pozycje.length, d = document.createElement('details'); d.className = 'wz-niema'; d.open = pusto;
-    d.innerHTML = `<summary>${pusto ? 'Tego jeszcze nie umiemy zrobić. Dać Ci znać, gdy to zbudujemy?' : 'Nie ma tego, czego potrzebujesz? Damy znać, gdy to zbudujemy'}</summary><form class="wz-daj"><input required minlength="3" maxlength="60" aria-label="Czego zabrakło" placeholder="Czego zabrakło, np. gra na tablicę"><input type="email" required maxlength="120" autocomplete="email" placeholder="Twój e-mail" aria-label="E-mail do powiadomienia"><button class="wz-btn maly">Daj mi znać</button></form><p>Napiszemy raz, a potem usuniemy adres. Możesz też opisać to inaczej w polu wyżej.</p>`;
+    d.innerHTML = `<summary>${pusto ? 'Tego jeszcze nie umiemy zrobić. Dać Ci znać, gdy to zbudujemy?' : 'Nie ma tego, czego potrzebujesz? Damy znać, gdy to zbudujemy'}</summary><form class="wz-daj"><input required minlength="3" maxlength="60" aria-label="Czego zabrakło" placeholder="Czego zabrakło, np. nagranie odgłosów"><input type="email" required maxlength="120" autocomplete="email" placeholder="Twój e-mail" aria-label="E-mail do powiadomienia"><button class="wz-btn maly">Daj mi znać</button></form><p>Napiszemy raz, a potem usuniemy adres. Możesz też opisać to inaczej w polu wyżej.</p>`;
     const f = d.querySelector('form'), op = stan.opis.trim(); if (pusto && op.length <= 60) f.querySelector('input').value = op;
     f.onsubmit = (e) => { e.preventDefault(); dajZnac(f, f.querySelector('input').value.trim()); }; el.append(d);
   }
@@ -163,15 +164,18 @@
   // Gotowa rzecz na kartce: można ją poprawić ręcznie, poprosić o zmianę, pobrać albo wydrukować.
   function arkusz(w) {
     const s = document.createElement('section'); s.className = 'wz-got'; s.id = 'w' + w.id;
-    s.innerHTML = `<header><h3>${nb(w.co)}</h3>${prawo(w.p.zrodlo)}</header><div class="wz-tr"><p class="wz-robie">${R.ileTrwa(w.p.zrodlo)}</p></div><div class="wz-nota"></div><div class="wz-dol" hidden><button type="button" class="wz-btn maly" data-a="word">Pobierz Word</button><button type="button" class="wz-btn maly" data-a="druk">Drukuj lub zapisz PDF</button><button type="button" class="wz-btn lekki maly" data-a="kopiuj">Kopiuj</button><button type="button" class="wz-btn lekki maly" data-a="usun">Usuń</button></div><form class="wz-dopisz" hidden><input maxlength="400" aria-label="Co poprawić w: ${esc(w.co)}" placeholder="Co poprawić? Np. krócej, dla trzylatków, bardziej zimowo"><button class="wz-btn">Popraw</button></form>`;
+    s.innerHTML = `<header><h3>${nb(w.co)}</h3>${prawo(w.p.zrodlo)}</header><div class="wz-tr"><p class="wz-robie">${R.ileTrwa(w.p.zrodlo)}</p></div><div class="wz-nota"></div><div class="wz-dol" hidden><button type="button" class="wz-btn" data-a="graj" hidden>Zagraj</button><button type="button" class="wz-btn maly" data-a="link" hidden>Skopiuj link do gry</button><button type="button" class="wz-btn lekki maly" data-a="plik" hidden>Pobierz (działa bez internetu)</button><button type="button" class="wz-btn maly" data-a="word">Pobierz Word</button><button type="button" class="wz-btn maly" data-a="druk">Drukuj lub zapisz PDF</button><button type="button" class="wz-btn lekki maly" data-a="kopiuj">Kopiuj</button><button type="button" class="wz-btn lekki maly" data-a="usun">Usuń</button></div><form class="wz-dopisz" hidden><input maxlength="400" aria-label="Co poprawić w: ${esc(w.co)}" placeholder="Co poprawić? Np. krócej, dla trzylatków, bardziej zimowo"><button class="wz-btn">Popraw</button></form>`;
     const q = (x) => s.querySelector(x), nazwa = () => w.co.replace(/[^\p{L}\p{N} -]/gu, '').trim().replace(/ +/g, '-').slice(0, 60) || 'warsztat';
     q('[data-a=word]').onclick = async (e) => { const b = e.target; b.disabled = true; try { await DT.downloadDocx(w.html, { title: w.co, filename: nazwa() }); } catch (x) { komunikat(x.message); } b.disabled = false; };
     q('[data-a=druk]').onclick = () => DT.printDoc(doDruku(w), nazwa());
     q('[data-a=kopiuj]').onclick = async (e) => { const b = e.target; b.textContent = await DT.copyRich(w.html) ? 'Skopiowane' : 'Nie udało się'; setTimeout(() => { b.textContent = 'Kopiuj'; }, 2500); };
+    q('[data-a=graj]').onclick = (e) => { const b = e.target; ga('warsztat_gra', { typ: w.gra.typ }); G.graj(w.gra, { zamknij: true, poZamknieciu: () => b.focus() }); };
+    q('[data-a=link]').onclick = async (e) => { const b = e.target, l = G.link(w.gra); try { await navigator.clipboard.writeText(l); b.textContent = 'Link skopiowany'; setTimeout(() => { b.textContent = 'Skopiuj link do gry'; }, 2500); } catch (x) { prompt('Skopiuj ten link:', l); } };
+    q('[data-a=plik]').onclick = async (e) => { const b = e.target; b.disabled = true; try { const r = await fetch(document.querySelector('script[src*="warsztat-gra.js"]').src); if (!r.ok) throw new Error(); const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([G.plik(w.gra, await r.text())], { type: 'text/html' })); a.download = nazwa() + '.html'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 9000); } catch (x) { komunikat('Nie udało się pobrać gry. Spróbuj jeszcze raz albo skorzystaj z linku.'); } b.disabled = false; };
     q('[data-a=usun]').onclick = () => { if (!confirm(`Usunąć „${w.co}”?`)) return; stan.wyniki = stan.wyniki.filter((x) => x !== w); s.remove(); zapisz(); stanKartek(); calosc(); };
     q('form').onsubmit = async (e) => {
       e.preventDefault(); const pole = q('form input'), t = pole.value.trim(); if (!t || robi || trwa) return; robi = true; K.zajete(true); stanKartek(); s.classList.add('robi'); komunikat('');
-      const stary = { rodzaj: w.rodzaj, html: w.html, plansze: w.plansze, kolory: w.kolory, opisStylu: w.opisStylu, uwaga: w.uwaga, komplet: w.komplet };
+      const stary = { rodzaj: w.rodzaj, html: w.html, gra: w.gra, plansze: w.plansze, kolory: w.kolory, opisStylu: w.opisStylu, uwaga: w.uwaga, komplet: w.komplet };
       try { await R.wykonaj(w.p, Object.assign({}, w.zl, { pismo }), (x) => { Object.assign(w, x); tresc(s, w); }, { prosba: t, poprzedni: stary }); w.trwa = false; pole.value = ''; }
       catch (x) { Object.assign(w, stary); w.trwa = false; if (x.message === 'limit-tekst') limit(); else komunikat(BLEDY[x.message] || 'Nie udało się poprawić. Poprzednia wersja została.'); $('komunikat').scrollIntoView({ block: 'center' }); }
       s.classList.remove('robi'); tresc(s, w); robi = false; K.zajete(false); zapisz(); stanKartek();
@@ -189,6 +193,7 @@
         const rowno = (bez) => { for (const y of i.querySelectorAll(pole === 'tytul' ? '.pl-h' : '.pl-x')) if (y !== bez) y.innerHTML = R.luki(x[pole]); };
         t.oninput = () => { x[pole] = t.innerText.replace(/[<>]/g, '').replace(/\n+$/, ''); rowno(t); clearTimeout(tresc.t); tresc.t = setTimeout(zapisz, 600); }; t.onblur = () => { rowno(null); zapisz(); };
       } }
+    else if (w.rodzaj === 'gra') { el.className = 'wz-tr wz-dok wz-gra'; el.innerHTML = G.podglad(w.gra); if (!w.trwa) n.innerHTML = ''; }
     else { el.className = 'wz-tr wz-dok'; el.innerHTML = w.html; el.contentEditable = String(!w.trwa); el.setAttribute('role', 'textbox'); el.setAttribute('aria-multiline', 'true'); el.setAttribute('aria-label', w.co); el.oninput = () => { for (const m of el.querySelectorAll('mark')) m.classList.toggle('ok', !/^\[/.test(m.textContent.trim())); w.html = DT.markPlaceholders(R.oczysc(el.innerHTML).replace(/<\/?mark>/g, '')); clearTimeout(tresc.t); tresc.t = setTimeout(zapisz, 600); }; }
     const luk = w.rodzaj === 'html' ? DT.countPlaceholders(w.html) : 0, inf = []; let nast = null;
     if (w.rodzaj === 'plansze' && !w.trwa && /\[uzupełnij/.test(JSON.stringify(w.plansze))) inf.push('Kliknij żółte miejsce na planszy i wpisz, czego brakuje.');
@@ -197,6 +202,7 @@
       if (w.komplet) inf.push(w.komplet.brak.length ? `Sprawdź, bo nie widzę części: ${w.komplet.brak.join(', ')}.` : 'Są wszystkie części, których wymagają przepisy. Treść zatwierdza zespół.');
       if (w.uwaga === 'urwane') inf.push('Tekst urwał się przed końcem. Napisz niżej „dokończ”.');
     }
+    if (w.rodzaj === 'gra') inf.push('Sprawdź odpowiedzi, zanim zagracie. Na tablicy otwórz link albo pobrany plik.');
     n.innerHTML = inf.map((x) => `<p>${nb(x)}</p>`).join('');
     if (luk && !w.trwa) {
       // Skok do kolejnej luki: zaznaczona cała, więc wystarczy pisać.
@@ -206,11 +212,12 @@
     if (w.uwaga === 'limit-obraz') n.append(limit(true));
     if (w.rodzaj === 'plansze' && w.uwaga) { const b = document.createElement('button'); b.type = 'button'; b.className = 'wz-btn maly'; b.textContent = 'Dorysuj brakujące'; b.onclick = async () => { if (robi || trwa) return; robi = true; K.zajete(true); stanKartek(); await R.narysuj(w, () => tresc(s, w)); robi = false; K.zajete(false); zapisz(); stanKartek(); }; if (w.uwaga === 'obraz') n.innerHTML = '<p>Nie wszystkie rysunki się udały.</p>'; n.append(b); }
     const g = !w.trwa; s.querySelector('.wz-dol').hidden = !g; s.querySelector('.wz-dopisz').hidden = !g;
-    for (const a of ['word', 'kopiuj']) s.querySelector(`[data-a=${a}]`).hidden = w.rodzaj === 'plansze';
+    for (const a of ['word', 'kopiuj']) s.querySelector(`[data-a=${a}]`).hidden = w.rodzaj !== 'html';
+    s.querySelector('[data-a=druk]').hidden = w.rodzaj === 'gra'; for (const a of ['graj', 'link', 'plik']) s.querySelector(`[data-a=${a}]`).hidden = w.rodzaj !== 'gra';
   }
   function calosc() {
-    const el = $('calosc'); el.innerHTML = ''; $('gotoweSek').hidden = !stan.wyniki.length; if (stan.wyniki.length < 2) return;
-    const b = document.createElement('button'); b.type = 'button'; b.className = 'wz-btn wz-wielki'; b.textContent = `Drukuj wszystko lub zapisz w jednym PDF (${stan.wyniki.length})`; b.onclick = () => DT.printDoc(stan.wyniki.map(doDruku).join('<div class="page-break"></div>'), 'Warsztat-Nauczyciela'); el.append(b);
+    const el = $('calosc'); el.innerHTML = ''; $('gotoweSek').hidden = !stan.wyniki.length; const druk = stan.wyniki.filter((w) => w.rodzaj !== 'gra'); if (druk.length < 2) return;
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'wz-btn wz-wielki'; b.textContent = `Drukuj wszystko lub zapisz w jednym PDF (${druk.length})`; b.onclick = () => DT.printDoc(druk.map(doDruku).join('<div class="page-break"></div>'), 'Warsztat-Nauczyciela'); el.append(b);
   }
 
   const PILNE = `<div class="wz-pilne"><h3>Najpierw bezpieczeństwo</h3><ul><li>Nie zostawiaj dziecka samego. Bezpośrednie zagrożenie życia lub zdrowia: <b>112</b>.</li><li>Od razu powiadom dyrekcję, psychologa lub pedagoga i osobę wyznaczoną w standardach ochrony małoletnich.</li><li>Telefon zaufania dla dzieci i młodzieży: <b>116 111</b>. Dziecięcy Telefon Zaufania Rzecznika Praw Dziecka: <b>800 12 12 12</b>.</li></ul></div>`;

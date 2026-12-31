@@ -1,8 +1,8 @@
 // Warsztat Nauczyciela: wiedza NOVY zgodna z katalogiem, czytanie odpowiedzi, wycena, prywatność.
 const fs = require('fs'), path = require('path'), vm = require('vm'), assert = require('assert');
 const R = path.join(__dirname, '..'), czytaj = (f) => fs.readFileSync(path.join(R, f), 'utf8');
-const g = { console, TextEncoder, btoa, fetch: () => { throw new Error('bez sieci'); }, TextDecoder }; g.window = g; vm.createContext(g);
-for (const f of ['apps.js', 'kalendarz-dane.js', 'asystent-dokumenty.js', 'warsztat.js', 'warsztat-robota.js']) vm.runInContext(czytaj(f), g);
+const g = { console, TextEncoder, btoa, atob, escape, unescape, encodeURIComponent, decodeURIComponent, fetch: () => { throw new Error('bez sieci'); }, TextDecoder }; g.window = g; vm.createContext(g);
+for (const f of ['apps.js', 'kalendarz-dane.js', 'asystent-dokumenty.js', 'warsztat.js', 'warsztat-gra.js', 'warsztat-robota.js']) vm.runInContext(czytaj(f), g);
 const W = g.EduWarsztat, APPS = g.EduBoxData.APPS, now = new Date(2027, 0, 5);
 const B = W.wiedza(APPS, [{ id: 'abc', title: 'Dzień Kundelka', opis: 'x', kategoria: 'Przedszkole' }], now);
 
@@ -74,6 +74,21 @@ pr.plansze[0].url = 'javascript:alert(1)'; const ph = Rb.planszeHtml(pr); assert
 const py = W.plan(['{"t":"start","odpowiedz":"x","tytul":"y"}', ...Array(6).fill(0).map((_, i) => `{"t":"pytanie","pytanie":"P${i}?","odpowiedzi":[]}`)].join('\n'), B); assert.strictEqual(py.pytania.length, 4);
 // Zlecenie nigdy nie utyka: samo pytanie jest pokazywane, a bez wyniku zostaje pole na e-mail
 assert(/function nieMa\(/.test(S) && /d\.open = pusto/.test(S) && /samo pytanie bez rzeczy/.test(S)); assert(czytaj('warsztat.html').includes('id="nieMa"')); assert(/od razu zwróć linię „brak”/.test(I));
+// Gra na tablicę: ma wykonawcę, nie wchodzi do płatnych zestawów, a złe dane nie psują rozgrywki
+{ const Gr = g.EduWarsztatGra, z0 = (o, t) => ({ o, t }), js = (x) => JSON.parse(JSON.stringify(x)); assert.strictEqual(jak('r:gra'), 'gra'); assert(!W.zaCiebie({ zrodlo: z('r:gra') })); assert(I.includes('r:gra') && !/internetowa, gra na tablicę/.test(I));
+  const q = Gr.czytaj('x {"typ":"quiz","tytul":"Miś <b>","pytania":[' + [0, 1, 2].map((i) => `{"o":"🐻","t":"P${i}?","odp":[{"t":"a"},{"t":"b"},{"t":"b"}],"dobra":1}`).join(',') + ',{"t":"zła","odp":[{"t":"a"}],"dobra":4}]} y');
+  assert.strictEqual(q.pytania.length, 3); assert.strictEqual(q.pytania[0].odp[q.pytania[0].dobra].t, 'b'); assert.strictEqual(q.pytania[0].odp.length, 2); assert(!/[<>]/.test(q.tytul));
+  assert.deepStrictEqual(js(Gr.odkoduj('#' + Gr.koduj(q))), js(q)); assert(!Gr.link(q).split('#')[0].includes('?'));
+  const pa = Gr.czytaj({ typ: 'pary', pary: [[z0('🐄', 'krowa'), z0('🥛', 'mleko')], [z0('🐐', 'koza'), z0('🥛', 'mleko')], [z0('🐝', 'pszczoła'), z0('🍯', 'miód')], [z0('javascript:1', 'kura'), z0('🥚', 'jajko')]] }); assert.strictEqual(pa.pary.length, 3); assert.strictEqual(pa.pary[2][0].o, '');
+  const so = Gr.czytaj({ typ: 'sortowanie', kosze: [{ t: 'las', rzeczy: [z0('🦊', 'lis')] }, { t: 'dom', rzeczy: [z0('🐱', 'kot'), z0('🦊', 'lis')] }] }); assert.strictEqual(so.kosze[1].rzeczy.length, 1);
+  const mn = (t, dobra, zle) => ({ t, dobra: { t: dobra }, zle: zle.map((x) => ({ t: x })) }), li = Gr.czytaj({ typ: 'quiz', pytania: [mn('Ile to 9 × 5?', '40', ['45']), mn('Ile to 6 x 7?', '42', ['36']), mn('2 + 3 × 4 = ?', '14', ['20']), mn('56 : 8', '7', ['8']), mn('20 - 5', '16', ['15']), mn('W którym roku? 1939–1945', '6', ['7']), mn('Ile nóg ma pająk?', '8', ['6'])] });
+  assert.deepStrictEqual(js(li.pytania.map((x) => x.odp[x.dobra].t)), ['42', '14', '7', '6', '8'], 'działania z błędnym wynikiem mają wypaść');
+  assert.strictEqual(Gr.czytaj({ typ: 'pary', pary: [['7 + 5', '13'], ['7 + 6', '13'], ['4 · 2', '8'], ['9 : 3', '3']] }).pary.length, 3);
+  const po = Gr.czytaj({ typ: 'quiz', pytania: [0, 1, 2].map((i) => ({ t: 'Kto ' + i, dobra: z0('🐦', 'bocian'), zle: [z0(i ? '' : '🦊', 'lis')] })) }); assert.deepStrictEqual(js(po.pytania.map((x) => x.odp.map((y) => y.o).join(''))), ['🐦🦊', '', ''], 'obrazek nie może zdradzać odpowiedzi');
+  for (const zle of ['nic', '{"typ":"inna"}', '{"typ":"pary","pary":[]}']) assert.throws(() => Gr.czytaj(zle));
+  const zlosc = Gr.czytaj({ typ: 'pary', tytul: '</script><img src=x>', pary: [['1', 'a'], ['2', 'b'], ['3', 'c']] }), pl = Gr.plik(zlosc, czytaj('warsztat-gra.js')); assert.strictEqual(pl.split('</script>').length, 3); assert(!/<img/.test(pl) && !/<img/.test(Gr.podglad(zlosc)));
+  const kod = czytaj('warsztat-gra.js').replace(/\/\/.*/g, ''); assert(!/\?\.[a-z(\[]|\?\?|=>|\`/i.test(kod), 'warsztat-gra.js: składnia za nowa dla starych tablic'); assert(/noindex/.test(czytaj('gra.html')));
+  const wer = /warsztat-gra\.js\?v=(\d+)/; assert.strictEqual(wer.exec(czytaj('gra.html'))[1], wer.exec(czytaj('warsztat.html'))[1]); }
 // Pismo nauczyciela nie jest zapamiętywane, a skrypty strony są wczytane przed użyciem
 assert(/delete w\.zl\.pismo/.test(S)); const H = czytaj('warsztat.html');
 for (const [a, b] of [['/asystent-dokumenty.js', '/warsztat-robota.js'], ['/doc-tools.js', '/warsztat-robota.js'], ['/warsztat-robota.js', '/warsztat-strona.js']]) assert(H.includes(a) && H.indexOf(a) < H.indexOf(b), a);
