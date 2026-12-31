@@ -68,8 +68,24 @@
     const b = document.createElement('button'); b.type = 'button'; b.className = 'wz-btn wz-wielki'; b.textContent = n === 1 ? 'Zrób to dla mnie' : `Zrób wszystko (${n})`; b.onclick = () => zrob(doZrobienia()); el.append(b);
   }
   function kartkaBrak(b) { const l = document.createElement('li'); l.className = 'wz-ark brak'; l.innerHTML = `<div class="wz-ark-t"><span class="et">Tego jeszcze nie mamy</span><h3>${nb(b.co)}</h3>${b.zamiast ? `<p>${nb(b.zamiast)}</p>` : ''}<p>Zapisane na liście rzeczy do dobudowania. Zostaw adres, a napiszemy raz, gdy będzie gotowe. Potem go usuniemy.</p><form class="wz-daj"><input type="email" required maxlength="120" autocomplete="email" placeholder="Twój e-mail" aria-label="E-mail do powiadomienia"><button class="wz-btn maly">Daj mi znać</button></form></div>`;
-    const f = l.querySelector('form'); f.onsubmit = async (e) => { e.preventDefault(); const g = f.querySelector('button'); g.disabled = true; try { const r = await fetch('/api/verify-code', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'warsztat-brak', braki: [b.co], email: f.querySelector('input').value.trim() }) }); if (!r.ok) throw new Error(); f.outerHTML = '<p><b>Zapisane. Odezwiemy się, gdy to zbudujemy.</b></p>'; } catch (x) { g.disabled = false; g.textContent = 'Nie wyszło, spróbuj jeszcze raz'; } };
+    const f = l.querySelector('form'); f.onsubmit = (e) => { e.preventDefault(); dajZnac(f, b.co); };
     return l; }
+  async function dajZnac(f, nazwa) {
+    const g = f.querySelector('button'); g.disabled = true;
+    try {
+      const r = await fetch('/api/verify-code', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'warsztat-brak', braki: [nazwa], email: f.querySelector('input[type=email]').value.trim() }) }), j = await r.json(); if (!r.ok) throw new Error();
+      if (j.zapisano === 0) { g.disabled = false; g.textContent = 'Napisz krócej, samą nazwę rzeczy'; return; } // serwer odrzuca nazwiska, numery i długie opisy
+      f.outerHTML = '<p><b>Zapisane. Odezwiemy się, gdy to zbudujemy.</b></p>';
+    } catch (x) { g.disabled = false; g.textContent = 'Nie wyszło, spróbuj jeszcze raz'; }
+  }
+  // Zawsze jest wyjście: gdy NOVA nic nie zrobiła, formularz jest otwarty, a pod gotowym zestawem zwinięty do jednej linii.
+  function nieMa() {
+    const el = $('nieMa'), P = stan.plan; el.innerHTML = ''; if (!P || P.pilne || $('pytania').firstChild || P.braki.length) return;
+    const pusto = !P.pozycje.length, d = document.createElement('details'); d.className = 'wz-niema'; d.open = pusto;
+    d.innerHTML = `<summary>${pusto ? 'Tego jeszcze nie umiemy zrobić. Dać Ci znać, gdy to zbudujemy?' : 'Nie ma tego, czego potrzebujesz? Damy znać, gdy to zbudujemy'}</summary><form class="wz-daj"><input required minlength="3" maxlength="60" aria-label="Czego zabrakło" placeholder="Czego zabrakło, np. gra na tablicę"><input type="email" required maxlength="120" autocomplete="email" placeholder="Twój e-mail" aria-label="E-mail do powiadomienia"><button class="wz-btn maly">Daj mi znać</button></form><p>Napiszemy raz, a potem usuniemy adres. Możesz też opisać to inaczej w polu wyżej.</p>`;
+    const f = d.querySelector('form'), op = stan.opis.trim(); if (pusto && op.length <= 60) f.querySelector('input').value = op;
+    f.onsubmit = (e) => { e.preventDefault(); dajZnac(f, f.querySelector('input').value.trim()); }; el.append(d);
+  }
 
   function paragon() {
     const P = stan.plan, el = $('paragon'); el.innerHTML = ''; if (!P || !P.pozycje.length || P.pilne) return;
@@ -90,7 +106,7 @@
   ];
   // Pytania NOVY i brakujące ustalenia w jednym miejscu, ZANIM zaczniemy robić. Nie ma o co pytać = robimy od razu.
   function zapytajPrzed() {
-    const el = $('pytania'); el.innerHTML = ''; const P = stan.plan; if (!P || P.pilne || !doZrobienia().length || stan.pytano) return false;
+    const el = $('pytania'); el.innerHTML = ''; const P = stan.plan; if (!P || P.pilne || stan.pytano || (P.pozycje.length && !doZrobienia().length)) return false; const pusto = !P.pozycje.length; // samo pytanie bez rzeczy też trzeba pokazać, inaczej zlecenie utknie
     const f = fakty(), dlaDzieci = P.pozycje.filter((p) => W.zaCiebie(p) || p.zrodlo.rodzaj === 'film').length, ustal = dlaDzieci > 2 ? USTAL.filter(([k]) => !f[k]) : [];
     if (!P.pytania.length && !ustal.length) return false;
     const d = document.createElement('form'), odp = P.pytania.map((q) => ({ pytanie: q.pytanie, odpowiedz: '' })); d.className = 'wz-ustal'; d.innerHTML = '<h3>Zanim zacznę, powiedz mi jeszcze</h3>'; wybor = {};
@@ -102,13 +118,14 @@
     };
     P.pytania.forEach((q, i) => wiersz(q.pytanie, q.odpowiedzi, (v) => { odp[i].odpowiedz = v; }, true));
     for (const [k, py, opcje] of ustal) wiersz(py, opcje, (v) => { if (v) wybor[k] = v; else delete wybor[k]; }, false);
-    const s = document.createElement('div'); s.className = 'wz-akcje'; s.innerHTML = '<button class="wz-btn">Rób</button><button type="button" class="wz-btn lekki">Pomiń, zostaw miejsca do uzupełnienia</button>'; d.append(s);
+    const s = document.createElement('div'); s.className = 'wz-akcje'; s.innerHTML = `<button class="wz-btn">Rób</button><button type="button" class="wz-btn lekki">${pusto ? 'Pomiń' : 'Pomiń, zostaw miejsca do uzupełnienia'}</button>`; d.append(s);
     const dalej = (zOdp) => {
       stan.pytano = true; if (zOdp) { stan.odpowiedzi = [...stan.odpowiedzi || [], ...odp.filter((o) => o.odpowiedz)]; stan.wybrane = Object.assign({}, stan.wybrane, wybor); }
       el.innerHTML = ''; zapisz();
       // Kilka grup albo placówka to inny zestaw rzeczy, więc NOVA układa go od nowa. Przy jednej grupie wystarczą ustalenia.
+      if (pusto) { const o = odp.filter((x) => x.odpowiedz); if (zOdp && o.length) return popraw(o.map((x) => `${x.pytanie} ${x.odpowiedz}`).join('; '), true); nieMa(); return; }
       if (zOdp && wybor.dzieci && W.duzaSkala(wybor.dzieci)) return popraw(`Robimy to dla: ${wybor.dzieci}. Dopasuj do tego cały zestaw.`, true);
-      paragon(); zrob(doZrobienia());
+      paragon(); nieMa(); zrob(doZrobienia());
     };
     d.onsubmit = (e) => { e.preventDefault(); dalej(true); }; s.lastChild.onclick = () => dalej(false);
     el.append(d); return true;
@@ -207,7 +224,7 @@
   }
   const zapisz = () => pamietaj(PAM, stan);
   function koniec(zPamieci) {
-    pokaz(false); const pyta = zapytajPrzed(); paragon(); $('dopisz').hidden = !stan.plan.pozycje.length; zapisz(); stanKartek();
+    pokaz(false); const pyta = zapytajPrzed(); paragon(); nieMa(); $('dopisz').hidden = !stan.plan.pozycje.length && (pyta || !!stan.plan.pilne); zapisz(); stanKartek();
     // Jedna lub dwie rzeczy i nie ma o co pytać: robimy od razu. Większy zestaw rusza jednym kliknięciem, żeby można było coś odznaczyć.
     const l = doZrobienia(); if (!pyta && !zPamieci && l.length && (l.length < 3 || stan.pytano)) return l;
     return [];
@@ -218,7 +235,7 @@
 
   async function pytaj() {
     if (trwa) return; trwa = true; K.zajete(true); K.nova.stan('running'); $('wynik').hidden = false; NM = NM || EduWarsztatNova($('novaMala')); NM.stan('running');
-    stan.plan = null; stan.bez = []; stan.nr += 1; let rob = []; $('arkusze').innerHTML = $('pytania').innerHTML = $('wszystko').innerHTML = $('komunikat').innerHTML = $('paragon').innerHTML = $('pilne').innerHTML = ''; ile = [0, 0]; $('dopisz').hidden = true; $('tytul').textContent = 'Już czytam…'; $('odp').textContent = 'Sprawdzam, co trzeba zrobić i czy wiem już wszystko.';
+    stan.plan = null; stan.bez = []; stan.nr += 1; let rob = []; $('arkusze').innerHTML = $('nieMa').innerHTML = $('pytania').innerHTML = $('wszystko').innerHTML = $('komunikat').innerHTML = $('paragon').innerHTML = $('pilne').innerHTML = ''; ile = [0, 0]; $('dopisz').hidden = true; $('tytul').textContent = 'Już czytam…'; $('odp').textContent = 'Sprawdzam, co trzeba zrobić i czy wiem już wszystko.';
     $('wynik').scrollIntoView({ behavior: 'smooth', block: 'start' });
     try {
       await Promise.race([pakiety, new Promise((r) => setTimeout(r, 1500))]);

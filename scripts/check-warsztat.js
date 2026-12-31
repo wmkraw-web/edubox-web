@@ -72,6 +72,8 @@ assert.strictEqual(pr.plansze[0].uklad, 'plakat'); assert.strictEqual(pr.kolory[
 pr.plansze[0].url = 'javascript:alert(1)'; const ph = Rb.planszeHtml(pr); assert(!/<img/.test(ph) && !/javascript/.test(ph)); assert.throws(() => Rb.projekt('nic'));
 // Pytania: otwarte (bez gotowych odpowiedzi) przechodzą, najwyżej cztery
 const py = W.plan(['{"t":"start","odpowiedz":"x","tytul":"y"}', ...Array(6).fill(0).map((_, i) => `{"t":"pytanie","pytanie":"P${i}?","odpowiedzi":[]}`)].join('\n'), B); assert.strictEqual(py.pytania.length, 4);
+// Zlecenie nigdy nie utyka: samo pytanie jest pokazywane, a bez wyniku zostaje pole na e-mail
+assert(/function nieMa\(/.test(S) && /d\.open = pusto/.test(S) && /samo pytanie bez rzeczy/.test(S)); assert(czytaj('warsztat.html').includes('id="nieMa"')); assert(/od razu zwróć linię „brak”/.test(I));
 // Pismo nauczyciela nie jest zapamiętywane, a skrypty strony są wczytane przed użyciem
 assert(/delete w\.zl\.pismo/.test(S)); const H = czytaj('warsztat.html');
 for (const [a, b] of [['/asystent-dokumenty.js', '/warsztat-robota.js'], ['/doc-tools.js', '/warsztat-robota.js'], ['/warsztat-robota.js', '/warsztat-strona.js']]) assert(H.includes(a) && H.indexOf(a) < H.indexOf(b), a);
