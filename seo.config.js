@@ -8,6 +8,7 @@ module.exports = {
   reportDirectory: 'seo-reports',
   publicPages: [
     { path: 'index.html', url: '/', changefreq: 'daily', priority: '1.0' },
+    { path: 'warsztat.html', changefreq: 'weekly', priority: '0.9' },
     { path: 'blog.html', changefreq: 'weekly', priority: '0.8' },
     { path: 'co-nowego.html', changefreq: 'weekly', priority: '0.6' },
     { path: 'centrum-lekcje.html', changefreq: 'weekly', priority: '0.8', seoTitle: 'Narzędzia do lekcji i zajęć | EduBox AI', seoDescription: 'Scenariusze, zadania, quizy i pomoce dydaktyczne EduBox AI. Wybierz konkretne narzędzie i przygotuj lekcję szybciej.' },
@@ -135,7 +136,6 @@ module.exports = {
     { path: 'podopieczni.html', reason: 'Prywatna zaszyfrowana Teczka podopiecznych (dane dzieci tylko w przeglądarce)' },
     { path: 'swieta.html', reason: 'Życzenia świąteczne z filmem – link tylko z maili i postów (sezonowa)' },
     { path: 'hymny-grup.html', reason: 'Hymny grup – noindex do czasu nagrania pierwszych piosenek (potem przenieść do publicPages)' },
-    { path: 'warsztat.html', reason: 'Warsztat Nauczyciela – wersja próbna, noindex do startu (potem przenieść do publicPages)' },
     { path: 'zdrowie.html', reason: 'Prywatna zaszyfrowana kartoteka zdrowia właściciela (Basic Auth, dane tylko w przeglądarce)' },
   ],
   robotsDisallow: [

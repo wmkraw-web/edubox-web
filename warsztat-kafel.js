@@ -20,9 +20,11 @@
   const TASMY = [
     ['Dzień Babci i Dziadka', 'Zbliża się Dzień Babci i Dziadka. Potrzebuję całego zestawu na uroczystość w grupie: ', '2027-01-22'],
     ['Bal karnawałowy', 'Organizuję bal karnawałowy dla dzieci w wieku ', '2027-02-09'],
+    ['Dzień Matki lub Rodziny', 'Przygotowuję Dzień Matki dla ', '2027-06-20'],
     ['Oceny na półrocze', 'Muszę napisać oceny opisowe na półrocze dla klasy ', '2027-02-15'],
     ['Nowa gazetka', 'Chcę zrobić nową gazetkę na temat '],
-    ['IPET lub opinia', 'Muszę przygotować dokument dla dziecka (IPET, WOPFU lub opinia): '],
+    ['WOPFU i IPET', 'Muszę przygotować WOPFU i IPET dla ucznia '],
+    ['Dla całej placówki', 'Dyrekcja prosi o przygotowanie dla całej placówki: '],
     ['Zebranie z rodzicami', 'Mam zebranie z rodzicami i potrzebuję '],
     ['Trudna sytuacja w grupie', 'Mam trudną sytuację: ']
   ];
@@ -34,11 +36,11 @@
     el.innerHTML = `<div class="wz-mata wz-kafel"><div class="wz-nova"><canvas></canvas></div><div class="wz-tresc">
 <div class="wz-glowa"><${H} class="wz-tyt">Czego potrzebujesz?</${H}><p class="wz-lid">Napisz tak, jak do koleżanki z pokoju nauczycielskiego. NOVA zna wszystkie narzędzia EduBoxa i ułoży z nich gotowy zestaw.</p></div>
 <form class="wz-kartka"><label><span style="position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)">Czego potrzebujesz?</span><textarea class="wz-pole" maxlength="1500" rows="3"></textarea></label><div class="wz-foto" hidden></div>
-<div class="wz-dol">${o.onFoto ? '<label class="wz-btn lekki" tabindex="0">Dodaj zdjęcie wzoru lub pisma<input type="file" accept="image/*" hidden></label>' : ''}<button class="wz-btn wz-wyslij" type="submit">Ułóż mi zestaw</button></div></form>
+<div class="wz-dol">${o.onFoto ? '<label class="wz-btn lekki" tabindex="0">Dodaj wzór albo pismo<input type="file" accept="image/*,.pdf,.docx,application/pdf" hidden></label>' : ''}<button class="wz-btn wz-wyslij" type="submit">Ułóż mi zestaw</button></div></form>
 <div class="wz-tasmy" aria-label="Podpowiedzi"></div><p class="wz-uwaga">Bez logowania. Nie wpisuj imion i nazwisk dzieci, NOVA ich nie potrzebuje.</p></div></div>`;
     const N = nova(el.querySelector('.wz-nova canvas'), 'waving'), pole = el.querySelector('.wz-pole'), form = el.querySelector('form');
     setTimeout(() => N.stan('idle'), 2600);
-    for (const [t, tekst, do_] of TASMY) { if (do_ && dzis > do_) continue; const b = document.createElement('button'); b.type = 'button'; b.className = 'wz-tasma'; b.textContent = t; b.onclick = () => { pole.value = tekst; pole.focus(); pole.setSelectionRange(tekst.length, tekst.length); }; el.querySelector('.wz-tasmy').append(b); }
+    for (const [t, tekst, do_] of TASMY) { if (do_ && dzis > do_) continue; if (t.startsWith('Dzień Matki') && dzis < '2027-04-01') continue; const b = document.createElement('button'); b.type = 'button'; b.className = 'wz-tasma'; b.textContent = t; b.onclick = () => { pole.value = tekst; pole.focus(); pole.setSelectionRange(tekst.length, tekst.length); }; el.querySelector('.wz-tasmy').append(b); }
     // Przykłady „piszą się” w pustym polu; przy ograniczonym ruchu stoi jeden.
     if (spokojnie()) pole.placeholder = 'np. ' + PRZYKLADY[0];
     else { let i = 0, k = 0, tyl = false; (function pisz() { if (!pole.isConnected && k) return; const p = PRZYKLADY[i]; k += tyl ? -3 : 1; if (k > p.length + 38) { tyl = true; k = p.length; } if (k <= 0) { tyl = false; k = 0; i = (i + 1) % PRZYKLADY.length; } pole.placeholder = p.slice(0, Math.max(0, k)) || ' '; setTimeout(pisz, tyl ? 22 : 55); })(); }

@@ -2,7 +2,7 @@
 
 <!-- PLIK GENEROWANY: node scripts/stan-portfolio.js. Nie edytuj ręcznie. -->
 
-Wygenerowano: 2026-12-30 · stron narzędzi: **57** · kafelków w katalogu: **62** (część to głębokie linki `?mode=` do tej samej strony).
+Wygenerowano: 2026-12-31 · stron narzędzi: **57** · kafelków w katalogu: **62** (część to głębokie linki `?mode=` do tej samej strony).
 
 Ten plik odpowiada na pytanie „co jest już zrobione, a co zostało?" bez zgadywania:
 powstaje z faktycznych plików, nie z notatek. Po każdej większej zmianie odpal
