@@ -9,7 +9,7 @@ const Gr = okno.EduWarsztatGra, WER = /warsztat-gra\.js\?v=\d+/.exec(fs.readFile
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const json = (x) => JSON.stringify(x).replace(/</g, '\\u003c');
-const TEMATY = { okazje: 'Święta i okazje', zima: 'Zima i ferie', matematyka: 'Matematyka', polski: 'Język polski', przyroda: 'Przyroda i świat', angielski: 'Język angielski', muzyka: 'Muzyka', przedszkole: 'Dla przedszkolaków' };
+const TEMATY = { okazje: 'Święta i okazje', zima: 'Zima i ferie', wiosna: 'Wiosna i Wielkanoc', matematyka: 'Matematyka', polski: 'Język polski', przyroda: 'Przyroda i świat', angielski: 'Język angielski', muzyka: 'Muzyka', przedszkole: 'Dla przedszkolaków' };
 const GRUPY = { przedszkole: 'przedszkole', 1: 'klasa 1', 2: 'klasa 2', 3: 'klasa 3' };
 const TYPY = { pary: 'łączenie w pary', quiz: 'quiz', sortowanie: 'przeciąganie do koszy' };
 
@@ -67,7 +67,7 @@ function glowa({ title, description, adres, ld, ogType = 'website' }) {
 <link rel="icon" href="/icon-96.png" type="image/png">
 <link href="https://fonts.googleapis.com/css2?family=Patrick+Hand&amp;family=Plus+Jakarta+Sans:wght@400;600;700;800&amp;display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/warsztat.css?v=6">
-<link rel="stylesheet" href="/gry.css?v=3">
+<link rel="stylesheet" href="/gry.css?v=4">
 <!-- Google tag (gtag.js) -->
 <script async src="https://www.googletagmanager.com/gtag/js?id=G-CL194R0J5H"></script>
 <script src="/cookie-consent.js" defer></script>

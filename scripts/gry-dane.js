@@ -251,5 +251,6 @@ module.exports = [
     potem: 'Dzieci wybierają minę na dziś i przypinają ją przy swoim znaczku.',
     pytania: 'emocje gra dla przedszkolaków, memory emocje na tablicę'
   },
-  ...require('./gry-dane-szkola')
+  ...require('./gry-dane-szkola'),
+  ...require('./gry-dane-wiosna')
 ];
