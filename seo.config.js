@@ -2,6 +2,9 @@
 
 // Jawna lista publikacji. Nowy plik HTML NIE trafia do Google automatycznie.
 // Aby opublikować stronę, właściciel musi świadomie dopisać ją do publicPages.
+// Gry na tablicę dopisują się same z scripts/gry-dane.js.
+const GRY = require('./scripts/gry-dane').map((g) => ({ path: `gry/${g.slug}.html`, changefreq: 'monthly', priority: '0.7' }));
+
 module.exports = {
   baseUrl: 'https://eduboxpro.pl',
   defaultImage: '/okladka.jpg',
@@ -9,6 +12,8 @@ module.exports = {
   publicPages: [
     { path: 'index.html', url: '/', changefreq: 'daily', priority: '1.0' },
     { path: 'warsztat.html', changefreq: 'weekly', priority: '0.9' },
+    { path: 'gry-na-tablice.html', changefreq: 'weekly', priority: '0.9' },
+    ...GRY,
     { path: 'blog.html', changefreq: 'weekly', priority: '0.8' },
     { path: 'co-nowego.html', changefreq: 'weekly', priority: '0.6' },
     { path: 'centrum-lekcje.html', changefreq: 'weekly', priority: '0.8', seoTitle: 'Narzędzia do lekcji i zajęć | EduBox AI', seoDescription: 'Scenariusze, zadania, quizy i pomoce dydaktyczne EduBox AI. Wybierz konkretne narzędzie i przygotuj lekcję szybciej.' },

@@ -171,7 +171,12 @@
     function lica(b, x, w, h) {
       var i = b.querySelector('i'), s = b.querySelector('span'), najdl = Math.max.apply(null, x.t.split(' ').map(function (y) { return y.length; }).concat([1])), wiersze = Math.ceil(x.t.length * 0.62 / Math.max(1, najdl * 0.62));
       if (i) i.style.fontSize = Math.min(h * (x.t ? 0.5 : 0.68), w * (x.t ? 0.62 : 0.7)) + 'px';
-      if (s) s.style.fontSize = Math.max(13, Math.min(h * (x.o ? 0.17 : 0.36), (w - 14) / (najdl * 0.64), x.o ? 40 : 64, (h - 14) * (x.o ? 0.3 : 0.9) / (Math.min(4, wiersze) * 1.12))) + 'px';
+      if (s) {
+        s.style.fontSize = Math.max(13, Math.min(h * (x.o ? 0.17 : 0.36), (w - 14) / (najdl * 0.64), x.o ? 40 : 64, (h - 14) * (x.o ? 0.3 : 0.9) / (Math.min(4, wiersze) * 1.12))) + 'px';
+        // Szacunek nie zna szerokości „m” i „w”: gdy najdłuższy wyraz się nie mieści, litery maleją, zamiast łamać wyraz w środku.
+        s.style.overflowWrap = 'normal'; s.style.maxWidth = (w - 16) + 'px'; for (var r = parseFloat(s.style.fontSize), n = 0; n < 12 && r > 11 && (s.scrollWidth > s.clientWidth + 1 || b.scrollHeight > b.clientHeight + 1); n++) { r *= 0.93; s.style.fontSize = r + 'px'; }
+        s.style.overflowWrap = s.style.maxWidth = '';
+      }
     }
     var wnetrze = function (x) { return (x.o ? '<i>' + esc(x.o) + '</i>' : '') + (x.t ? '<span>' + esc(x.t) + '</span>' : ''); };
     var opis = function (x) { return x.t || x.o; };
