@@ -17,7 +17,7 @@ for (const d of GRY) {
   // Działania w quizie: żadna zła odpowiedź nie może być prawdziwa.
   if (r.typ === 'quiz') for (const p of r.pytania) { const m = /(\d+) ([·:+-]) (\d+)/.exec(p.t); if (m) { const a = +m[1], b = +m[3], w = { '·': a * b, ':': a / b, '+': a + b, '-': a - b }[m[2]]; rowne(Number(p.dobra.t), w, p.t); assert(p.zle.every((x) => Number(x.t) !== w), `${s}: ${p.t} ma dwie dobre odpowiedzi`); } }
   if (d.nieczytaja) assert(karty.every((x) => x.o), `${s}: karta bez obrazka`);
-  for (const x of karty) assert(!/[\u{1f970}-\u{1f97f}\u{1f9b0}-\u{1f9bf}\u{1fa70}-\u{1faff}]/u.test(x.o), `${s}: za nowy obrazek ${x.o}`);
+  for (const x of karty) assert(!/[\u{1f94d}-\u{1f94f}\u{1f96c}-\u{1f97f}\u{1f998}-\u{1f9bf}\u{1f9c1}-\u{1f9cf}\u{1f9e7}-\u{1f9ff}\u{1f6f9}-\u{1f6ff}\u{1fa00}-\u{1faff}]/u.test(x.o), `${s}: za nowy obrazek ${x.o}`);
 }
 const P = pliki();
 for (const [f, h] of P) {

@@ -109,7 +109,7 @@
 '@keyframes graNie{25%{transform:translateX(-12px)}50%{transform:translateX(12px)}75%{transform:translateX(-7px)}}' +
 '.gra-q{height:100%;display:flex;flex-direction:column}.gra-t{flex:1;min-height:0;background:#fffdf6;border-radius:16px;box-shadow:0 10px 22px rgba(0,0,0,.25);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:10px 24px;overflow:hidden}.gra-t i{font-style:normal;line-height:1.15;font-size:min(20vh,150px)}.gra-t b{font-size:min(50px,5.6vw,7vh);line-height:1.18;font-weight:800}.gra-t em{font-style:normal;font-size:min(32px,4.6vw,5vh);line-height:1.25;color:#0c5b4e;margin-top:.4em}' +
 '.gra-os{display:grid;grid-template-columns:1fr 1fr;grid-gap:14px;padding-top:14px}.gra-o{background:#f3e2ac;border-radius:16px;min-height:88px;min-height:max(88px,15vh);padding:8px 16px;font-size:30px!important;font-size:min(36px,4.8vw,5.4vh)!important;font-weight:800!important;line-height:1.12;box-shadow:0 8px 16px rgba(0,0,0,.22)}.gra-o i{font-size:1.7em}.gra-o.nie{opacity:.38}.gra-o.ok{background:#bfeacb;box-shadow:0 0 0 7px #ffd23f}' +
-'.gra .gra-kz{position:absolute;border-radius:18px;border:5px dashed #cdebe4;background:rgba(255,255,255,.1);color:#fff;padding:8px;display:flex;flex-direction:column;align-items:center;overflow:hidden}.gra-kz>b{font-size:min(32px,4.2vw,5vh);line-height:1.15;text-align:center;font-weight:800}.gra .gra-kz.nad{background:rgba(255,210,63,.35);border-color:#ffd23f}.gra-kz div{display:flex;flex-wrap:wrap;justify-content:center;margin-top:6px;font-size:min(28px,4vw,4vh)}.gra-kz div span{background:#fffdf6;color:#1b2a28;border-radius:10px;padding:4px 10px;margin:3px}' +
+'.gra .gra-kz{position:absolute;border-radius:18px;border:5px dashed #cdebe4;background:rgba(255,255,255,.1);color:#fff;padding:8px 3px;display:flex;flex-direction:column;align-items:center;overflow:hidden}.gra-kz>b{font-size:min(32px,4.2vw,5vh);line-height:1.15;text-align:center;font-weight:800}.gra .gra-kz.nad{background:rgba(255,210,63,.35);border-color:#ffd23f}.gra-kz div{display:flex;flex-wrap:wrap;justify-content:center;margin-top:6px;font-size:min(28px,4vw,4vh)}.gra-kz div span{background:#fffdf6;color:#1b2a28;border-radius:10px;padding:4px 10px;padding:.15em .36em;margin:3px;margin:.1em}' +
 '.gra-k.r{touch-action:none;z-index:2;background:#f3e2ac}.gra-k.w{z-index:9;transition:none;box-shadow:0 18px 30px rgba(0,0,0,.4)}' +
 '.gra-c{position:absolute;top:-30px;width:16px;height:24px;pointer-events:none;animation:graC 2.6s ease-in forwards}@keyframes graC{to{transform:translateY(115vh) rotate(620deg)}}.gra-v{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}' +
 '@media(max-width:700px){.gra-g{padding:10px 14px 0}.gra-g h2,.gra-g p{font-size:18px}.gra-p{padding:10px 14px}.gra-d button,.gra-d a{font-size:15px;padding:0 12px;min-height:46px;margin:3px}.gra-b{font-size:22px!important;min-height:62px;padding:0 26px}.gra-os{grid-gap:10px}}' +
@@ -134,7 +134,7 @@
     var DOBRZE = [523, 659, 784], ZLE = [247, 220], KONIEC = [523, 659, 784, 1047, 784, 1047];
     var polski = function () { try { return global.speechSynthesis.getVoices().filter(function (v) { return /^pl/i.test(v.lang); })[0]; } catch (e) { return null; } };
     var czytany = g.polecenie;
-    function czytajGlosno() { try { global.speechSynthesis.cancel(); var u = new SpeechSynthesisUtterance(czytany); u.lang = 'pl-PL'; u.voice = polski(); u.rate = 0.9; global.speechSynthesis.speak(u); } catch (e) {} }
+    function czytajGlosno() { try { global.speechSynthesis.cancel(); var u = new SpeechSynthesisUtterance(czytany.replace(/[\u2190-\u2bff\ufe0f\u{1f000}-\u{1faff}]/gu, '')); /* bez nazw obrazków, bo przy liczeniu zdradzałyby wynik */ u.lang = 'pl-PL'; u.voice = polski(); u.rate = 0.9; global.speechSynthesis.speak(u); } catch (e) {} }
 
     function guzik(t, f, k) { var b = doc.createElement('button'); b.type = 'button'; b.textContent = t; if (k) b.className = k; b.onclick = f; return b; }
     // Przyciski są na dole, bo do góry tablicy dziecko nie sięga.
@@ -170,7 +170,7 @@
     }
     function lica(b, x, w, h) {
       var i = b.querySelector('i'), s = b.querySelector('span'), najdl = Math.max.apply(null, x.t.split(' ').map(function (y) { return y.length; }).concat([1])), wiersze = Math.ceil(x.t.length * 0.62 / Math.max(1, najdl * 0.62));
-      if (i) i.style.fontSize = Math.min(h * (x.t ? 0.5 : 0.68), w * (x.t ? 0.62 : 0.7)) + 'px';
+      if (i) i.style.fontSize = Math.min(h * (x.t ? 0.5 : 0.68), w * (x.t ? 0.62 : 0.6)) + 'px';
       if (s) {
         s.style.fontSize = Math.max(13, Math.min(h * (x.o ? 0.17 : 0.36), (w - 14) / (najdl * 0.64), x.o ? 40 : 64, (h - 14) * (x.o ? 0.3 : 0.9) / (Math.min(4, wiersze) * 1.12))) + 'px';
         // Szacunek nie zna szerokości „m” i „w”: gdy najdłuższy wyraz się nie mieści, litery maleją, zamiast łamać wyraz w środku.
@@ -244,6 +244,8 @@
           // Najdłuższe słowo ma się zmieścić w koszu, także na telefonie.
           var sl = function (t) { return Math.max.apply(null, t.split(' ').map(function (y) { return y.length; })); }, mie = function (n, mx) { return Math.max(10, Math.min(mx, (wk - 30) / (n * 0.64))) + 'px'; }, rz = g.kosze[i].rzeczy.map(function (x) { return sl(x.t) + (x.o ? 2 : 0); });
           k.querySelector('b').style.fontSize = mie(sl(g.kosze[i].t), Math.min(32, p.h * 0.06)); k.querySelector('div').style.fontSize = mie(Math.max.apply(null, rz) + 1.5, Math.min(28, p.h * 0.05));
+          // Pełny kosz: litery maleją, aż wszystko się zmieści, zamiast chować ostatnie rzeczy za ramką.
+          for (var d = k.querySelector('div'), f = parseFloat(d.style.fontSize), q = 0; q < 14 && f > 9 && (k.scrollHeight > k.clientHeight + 1 || k.scrollWidth > k.clientWidth + 1); q++) { f *= 0.93; d.style.fontSize = f + 'px'; }
         });
         // Kafle liczone od początkowej liczby rzeczy, żeby nie rosły i nie skakały po każdym ruchu.
         var s = siatka(ile, p.w, hr, 12, 1.05), ost = Math.ceil(rzeczy.length / s.k); rzeczy.forEach(function (r, m) { var w = Math.floor(m / s.k), wRz = w === ost - 1 ? rzeczy.length - w * s.k : s.k, sx = p.x + (p.w - wRz * s.w - (wRz - 1) * 12) / 2; ustaw(r.b, sx + (m % s.k) * (s.w + 12), p.y + w * (s.h + 12), s.w, s.h); lica(r.b, r.x, s.w, s.h); });

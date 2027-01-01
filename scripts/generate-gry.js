@@ -9,7 +9,7 @@ const Gr = okno.EduWarsztatGra, WER = /warsztat-gra\.js\?v=\d+/.exec(fs.readFile
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const json = (x) => JSON.stringify(x).replace(/</g, '\\u003c');
-const TEMATY = { matematyka: 'Matematyka', polski: 'Język polski', przyroda: 'Przyroda i świat', angielski: 'Język angielski', okazje: 'Święta i okazje', przedszkole: 'Dla przedszkolaków' };
+const TEMATY = { okazje: 'Święta i okazje', zima: 'Zima i ferie', matematyka: 'Matematyka', polski: 'Język polski', przyroda: 'Przyroda i świat', angielski: 'Język angielski', muzyka: 'Muzyka', przedszkole: 'Dla przedszkolaków' };
 const GRUPY = { przedszkole: 'przedszkole', 1: 'klasa 1', 2: 'klasa 2', 3: 'klasa 3' };
 const TYPY = { pary: 'łączenie w pary', quiz: 'quiz', sortowanie: 'przeciąganie do koszy' };
 
@@ -30,7 +30,8 @@ const zwarte = (h) => h.replace(/(\d) ([·:+-]) (?=\d)/g, '$1\u00a0$2\u00a0');
 const ile = (g) => { const n = g.typ === 'quiz' ? g.pytania.length : g.typ === 'pary' ? g.pary.length : g.kosze.reduce((a, k) => a + k.rzeczy.length, 0), f = g.typ === 'quiz' ? ['pytania', 'pytań'] : g.typ === 'pary' ? ['pary', 'par'] : ['karty', 'kart']; return `${n} ${n < 5 || (n > 20 && n % 10 > 1 && n % 10 < 5) ? f[0] : f[1]}`; };
 // Długi wyraz dostaje mniejsze litery, żeby na telefonie nie łamał się w środku („marchew-ka”).
 const dlugi = (t) => String(t).split(/\s+/).some((w) => w.length > 7);
-const pole = (x, k) => `<span${k || dlugi(x.t) ? ` class="${k || 'dl'}"` : ''}>${x.o ? `<i>${esc(x.o)}</i>` : ''}${esc(x.t)}</span>`;
+const bardzoDlugi = t => t.split(' ').some(s => s.length > 11);
+const pole = (x, k) => `<span${k || dlugi(x.t) ? ` class="${k || (bardzoDlugi(x.t) ? 'dl bd' : 'dl')}"` : ''}>${x.o ? `<i>${esc(x.o)}</i>` : ''}${esc(x.t)}</span>`;
 // Mała plansza z prawdziwej treści gry, ozdobna. Odpowiedzi w stałej, ale nie podpowiadającej kolejności.
 function plansza(d, g) {
   let s;
@@ -66,7 +67,7 @@ function glowa({ title, description, adres, ld, ogType = 'website' }) {
 <link rel="icon" href="/icon-96.png" type="image/png">
 <link href="https://fonts.googleapis.com/css2?family=Patrick+Hand&amp;family=Plus+Jakarta+Sans:wght@400;600;700;800&amp;display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/warsztat.css?v=6">
-<link rel="stylesheet" href="/gry.css?v=2">
+<link rel="stylesheet" href="/gry.css?v=3">
 <!-- Google tag (gtag.js) -->
 <script async src="https://www.googletagmanager.com/gtag/js?id=G-CL194R0J5H"></script>
 <script src="/cookie-consent.js" defer></script>

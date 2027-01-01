@@ -7,7 +7,10 @@
 // dla: przedszkole | 1 | 2 | 3 (pierwsza wartość to główna klasa). nieczytaja: każda karta musi mieć obrazek.
 // Obrazki tylko sprzed 2018 roku, bo tablice w szkołach są stare. W koszach i quizach zero spornych odpowiedzi.
 
+// Dalsze gry: gry-dane-okazje.js (święta, zima, muzyka) i gry-dane-szkola.js (przedmioty i przedszkole).
+
 module.exports = [
+  ...require('./gry-dane-okazje'),
   // ---------- matematyka ----------
   {
     slug: 'tabliczka-mnozenia-klasa-3', temat: 'matematyka', dla: ['3', '2'], nazwa: 'Tabliczka mnożenia', tytul: 'Tabliczka mnożenia',
@@ -133,7 +136,7 @@ module.exports = [
   },
   // ---------- przyroda i świat ----------
   {
-    slug: 'zwierzeta-zima-klasa-2', temat: 'przyroda', dla: ['2', '1', '3'], nazwa: 'Zwierzęta zimą', tytul: 'Jak zwierzęta spędzają zimę?',
+    slug: 'zwierzeta-zima-klasa-2', temat: 'zima', dla: ['2', '1', '3'], nazwa: 'Zwierzęta zimą', tytul: 'Jak zwierzęta spędzają zimę?',
     polecenie: 'Wybierz dobrą odpowiedź.',
     quiz: [
       ['Który ptak odlatuje na zimę do Afryki?', 'bocian biały', ['wróbel', 'sroka'], 'Wraca do nas wiosną.'], ['Które zwierzę przesypia zimę?', 'jeż', ['sarna', 'zając'], 'Śpi w kopczyku z liści.'],
@@ -247,5 +250,6 @@ module.exports = [
     jak: 'Gdy para jest odkryta, wszyscy robią taką minę. Potem chętna osoba mówi, kiedy tak się czuła.',
     potem: 'Dzieci wybierają minę na dziś i przypinają ją przy swoim znaczku.',
     pytania: 'emocje gra dla przedszkolaków, memory emocje na tablicę'
-  }
+  },
+  ...require('./gry-dane-szkola')
 ];
