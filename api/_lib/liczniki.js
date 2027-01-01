@@ -55,8 +55,9 @@ function dzienPL(now) {
 function poprawnyKlucz(v) {
   const k = String(v == null ? '' : v).trim();
   if (Object.prototype.hasOwnProperty.call(KLUCZE, k)) return k;
-  const m = /^(?:s|ai)-([a-z0-9-]{1,90})$/.exec(k);
-  return m && STRONY.includes(m[1]) ? k : null;
+  const m = /^(?:s|ai)-([a-z0-9-]{1,60}(?:\/[a-z0-9-]{1,90})?)$/.exec(k);
+  // Strony w podfolderze (gry/<slug>): ukośnik nie może być w nazwie dokumentu Firestore, więc zapisujemy „gry-<slug>”.
+  return m && STRONY.includes(m[1]) ? k.replace('/', '-') : null;
 }
 
 function opis(klucz) {

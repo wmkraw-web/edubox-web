@@ -31,6 +31,11 @@ assert.strictEqual(poprawnyKlucz('ai-eduocena'), 'ai-eduocena');
 assert.strictEqual(poprawnyKlucz('s-podopieczni'), null);
 assert.strictEqual(poprawnyKlucz('s-zdrowie'), null);
 assert.strictEqual(poprawnyKlucz('s-../x'), null);
+assert.strictEqual(poprawnyKlucz('s-gry/nie-ma-takiej'), null);
+assert.strictEqual(poprawnyKlucz('s-gry/a/b'), null);
+// Każda strona z listy musi dać się policzyć, a klucz nie może mieć ukośnika (nazwa dokumentu).
+for (const s of STRONY) assert.strictEqual(poprawnyKlucz('s-' + s), 's-' + s.replace('/', '-'), s);
+assert.strictEqual(new Set(STRONY.map((s) => poprawnyKlucz('s-' + s))).size, STRONY.length);
 assert.strictEqual(zDokumentu({ name: 'x/ai-eduocena', fields: {} }).opis, 'eduocena – generowania AI');
 
 console.log('liczniki.test.js: OK');

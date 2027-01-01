@@ -28,7 +28,9 @@ const klasy = (d) => { const k = d.dla.filter((x) => x !== 'przedszkole').sort()
 // Działanie nie może się złamać na końcu wiersza.
 const zwarte = (h) => h.replace(/(\d) ([·:+-]) (?=\d)/g, '$1\u00a0$2\u00a0');
 const ile = (g) => { const n = g.typ === 'quiz' ? g.pytania.length : g.typ === 'pary' ? g.pary.length : g.kosze.reduce((a, k) => a + k.rzeczy.length, 0), f = g.typ === 'quiz' ? ['pytania', 'pytań'] : g.typ === 'pary' ? ['pary', 'par'] : ['karty', 'kart']; return `${n} ${n < 5 || (n > 20 && n % 10 > 1 && n % 10 < 5) ? f[0] : f[1]}`; };
-const pole = (x, k) => `<span${k ? ` class="${k}"` : ''}>${x.o ? `<i>${esc(x.o)}</i>` : ''}${esc(x.t)}</span>`;
+// Długi wyraz dostaje mniejsze litery, żeby na telefonie nie łamał się w środku („marchew-ka”).
+const dlugi = (t) => String(t).split(/\s+/).some((w) => w.length > 7);
+const pole = (x, k) => `<span${k || dlugi(x.t) ? ` class="${k || 'dl'}"` : ''}>${x.o ? `<i>${esc(x.o)}</i>` : ''}${esc(x.t)}</span>`;
 // Mała plansza z prawdziwej treści gry, ozdobna. Odpowiedzi w stałej, ale nie podpowiadającej kolejności.
 function plansza(d, g) {
   let s;
@@ -64,7 +66,7 @@ function glowa({ title, description, adres, ld, ogType = 'website' }) {
 <link rel="icon" href="/icon-96.png" type="image/png">
 <link href="https://fonts.googleapis.com/css2?family=Patrick+Hand&amp;family=Plus+Jakarta+Sans:wght@400;600;700;800&amp;display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/warsztat.css?v=6">
-<link rel="stylesheet" href="/gry.css?v=1">
+<link rel="stylesheet" href="/gry.css?v=2">
 <!-- Google tag (gtag.js) -->
 <script async src="https://www.googletagmanager.com/gtag/js?id=G-CL194R0J5H"></script>
 <script src="/cookie-consent.js" defer></script>
