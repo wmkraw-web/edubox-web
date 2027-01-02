@@ -13,6 +13,7 @@ module.exports = {
     { path: 'index.html', url: '/', changefreq: 'daily', priority: '1.0' },
     { path: 'warsztat.html', changefreq: 'weekly', priority: '0.9' },
     { path: 'gry-na-tablice.html', changefreq: 'weekly', priority: '0.9' },
+    { path: 'karty-pracy.html', changefreq: 'weekly', priority: '0.9' },
     ...GRY,
     { path: 'blog.html', changefreq: 'weekly', priority: '0.8' },
     { path: 'co-nowego.html', changefreq: 'weekly', priority: '0.6' },

@@ -1,7 +1,7 @@
 'use strict';
 // Pilnuje biblioteki gier: treść przechodzi przez silnik bez strat, strony zgadzają się z danymi, każda jest w seo.config.js.
 const assert = require('assert'), fs = require('fs'), path = require('path');
-const { GRY, surowa, gra, pliki, TEMATY, GRUPY, ROOT } = require('./generate-gry');
+const { GRY, surowa, gra, pliki, TEMATY, GRUPY, ROOT } = require('./generate-gry'), K = require('./generate-karty');
 const seo = require('../seo.config.js').publicPages.map((p) => p.path);
 const slugi = new Set(), nazwy = new Set();
 for (const d of GRY) {
@@ -19,6 +19,15 @@ for (const d of GRY) {
   if (d.nieczytaja) assert(karty.every((x) => x.o), `${s}: karta bez obrazka`);
   for (const x of karty) assert(!/[\u{1f94d}-\u{1f94f}\u{1f96c}-\u{1f97f}\u{1f998}-\u{1f9bf}\u{1f9c1}-\u{1f9cf}\u{1f9e7}-\u{1f9ff}\u{1f6f9}-\u{1f6ff}\u{1fa00}-\u{1faff}]/u.test(x.o), `${s}: za nowy obrazek ${x.o}`);
 }
+// Każda gra ma kartę pracy, a PDF pochodzi z obecnych danych.
+const odc = JSON.parse(fs.readFileSync(K.ODCISKI, 'utf8'));
+for (const d of GRY) {
+  const f = path.join(K.OUT, `${d.slug}.pdf`), b = fs.existsSync(f) && fs.readFileSync(f);
+  assert(b && b.length > 20000 && b.subarray(0, 5).toString() === '%PDF-' && /%%EOF\s*$/.test(b.subarray(-16).toString()), `${d.slug}: brak karty pracy PDF`);
+  assert(fs.existsSync(path.join(K.OUT, 'podglad', `${d.slug}.jpg`)), `${d.slug}: brak podglądu karty`);
+  assert.strictEqual(odc[d.slug], K.odcisk(d), `${d.slug}: karta nieaktualna, uruchom node scripts/generate-karty.js ${d.slug}`);
+}
+for (const f of fs.readdirSync(K.OUT)) assert(f === 'podglad' || slugi.has(f.replace(/\.pdf$/, '')), `karty/${f}: karta bez gry`);
 const P = pliki();
 for (const [f, h] of P) {
   const p = path.join(ROOT, f); assert(fs.existsSync(p) && fs.readFileSync(p, 'utf8').replace(/\r\n/g, '\n') === h, `${f} nieaktualny: uruchom node scripts/generate-gry.js`);
